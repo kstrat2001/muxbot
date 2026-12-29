@@ -2,6 +2,8 @@
 
 The trading desk's own simulated trading: prices in, simulated trades and an account out. There is no network, clock, key or order code here, and no model. The same prices and settings always give the same result, so testing on past prices and running forward use the same code.
 
+It is for research only: simulated, not financial advice, and used at your own risk. See the [disclaimer](../DISCLAIMER.md).
+
 It was written from the description below, not from another project's code.
 
 ## The idea
