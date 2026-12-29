@@ -7,11 +7,23 @@ enum Desk {
 
     static func isDesk(_ bot: Bot) -> Bool { bot.useCaseId == useCaseId }
 
-    /// What the status screen shows for this bot, and whether it's sample
-    /// figures. Until the desk's own state is read from this Mac, it's the
-    /// sample, said so on screen.
-    @MainActor static func state(for bot: Bot, now: Date = .now) -> (state: DeskState, isSample: Bool) {
-        (.sample(now: now), true)
+    /// A bot may pause new buys at once; only you can resume. False makes
+    /// the bots ask first.
+    static let botsMayPause = true
+
+    enum Shown {
+        case state(DeskState, isSample: Bool)
+        case unreadable(DeskState.ReadError)
+    }
+
+    /// What the status screen shows for this bot: its project's desk on this
+    /// Mac, or sample figures (said so on screen) when it has none.
+    @MainActor static func shown(for bot: Bot, in store: DeskStore = .shared) -> Shown {
+        switch store[bot.projectKey] {
+        case let .success(state)?: .state(state, isSample: false)
+        case let .failure(error)?: .unreadable(error)
+        case nil: .state(.sample(), isSample: true)
+        }
     }
 }
 
@@ -25,9 +37,8 @@ struct DeskButton: View {
             .buttonStyle(.bordered)
             .help("The trading desk's status (simulated)")
             .sheet(isPresented: $showing) {
-                let shown = Desk.state(for: bot)
                 NavigationStack {
-                    DeskStatusView(state: shown.state, isSample: shown.isSample)
+                    status
                         .navigationTitle(bot.name)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) { Button("Done") { showing = false } }
@@ -37,5 +48,17 @@ struct DeskButton: View {
                 .frame(minWidth: 520, minHeight: 560)
                 #endif
             }
+    }
+
+    @ViewBuilder private var status: some View {
+        switch Desk.shown(for: bot) {
+        case let .state(state, isSample): DeskStatusView(state: state, isSample: isSample)
+        case let .unreadable(error):
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                Text(error.sentence).font(AppFont.body())
+                TechnicalDetails(text: error.details)
+            }
+            .padding(Spacing.lg)
+        }
     }
 }

@@ -207,6 +207,7 @@ struct BotStore {
         case let .addResource(kind, value): "Add \(kind.label.lowercased()): \(value)"
         case let .tweak(_, change): "Tweak: \(change)"
         case let .startFromGitHub(repo): "Start again from \(repo) on GitHub"
+        case let .desk(proposal): proposal.title
         }
     }
 
@@ -323,6 +324,7 @@ struct BotStore {
         }
         context.delete(bot)
         LocalBotState.shared[id] = nil
+        DeskStore.shared.remove(id)
         // And its own model choices, on every machine.
         ModelSettingsStore.shared.removeBotModes(bot: id)
         save()

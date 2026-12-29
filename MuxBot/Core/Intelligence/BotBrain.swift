@@ -66,6 +66,8 @@ enum BotAction: Sendable, Equatable, Codable {
     /// history with GitHub's): a new work copy from GitHub, the old one
     /// kept (muxbot#144).
     case startFromGitHub(repo: String)
+    /// Start, resume or change the project's simulated trading desk (#161).
+    case desk(DeskProposal)
 }
 
 extension BotAction {
@@ -1330,6 +1332,13 @@ final class BotBrain {
             guard let bot = chat.botId.flatMap(store.bot(id:)) else { return }
             Task { await runs.startAgainFromGitHub(bot, store: store) }
             return
+        case let .desk(proposal):
+            guard let bot = chat.botId.flatMap(store.bot(id:)) else { return }
+            do throws(DeskStore.Refusal) {
+                note = try DeskStore.shared.approve(proposal, for: bot.projectKey)
+            } catch {
+                note = error.sentence
+            }
         case let .dispatch(crew, task):
             guard let bot = chat.botId.flatMap(store.bot(id:)) else { return }
             let run = store.proposeRun(task: task, crew: crew, on: bot)
