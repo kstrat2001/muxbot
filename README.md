@@ -4,6 +4,9 @@ Mux Bot: the friendly, free, open-source app for [darkmux](https://github.com/ks
 
 Ask a bot to fix an issue in your repo, tap Approve, and watch a model on your own Mac make the change, with a live preview of the site. Keep the change or discard it. Nothing runs until you approve it.
 
+> [!IMPORTANT]
+> Mux Bot is provided as is, with no warranty, and you use it at your own risk. Any trading in it is simulated and is not financial advice. The authors take no responsibility for trades you make or money you lose. Read the [disclaimer](DISCLAIMER.md).
+
 ## Early preview
 
 Mux Bot needs a darkmux feature that isn't released yet: an app endpoint for pairing, runs, work copies and previews. Its design is being discussed in [darkmux#3447](https://github.com/kstrat2001/darkmux/issues/3447). You can try it now from a preview branch. Expect rough edges.
@@ -56,7 +59,7 @@ Then make a bot, use **Add folder** to pick a checkout of your repo, and ask it 
 
 ## License
 
-MIT
+[MIT](LICENSE). See also the [disclaimer](DISCLAIMER.md).
 
 ## Website
 
