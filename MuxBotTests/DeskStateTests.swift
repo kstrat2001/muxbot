@@ -56,16 +56,19 @@ struct DeskStateTests {
         state.setup.maxHeldMultiple = 1.5
         state.setup.lossLimitPercent = 20
         state.account.value = 90_000
+        state.account.highestValue = 100_000
         state.positions = [.init(coin: "ETH", size: 10, averagePrice: 3_000, price: 2_500)]
         #expect(state.change == -10_000)
         #expect(state.changePercent == -10)
-        #expect(state.maxHeld == 150_000)
+        #expect(state.maxHeld == 135_000)
         #expect(state.held == 25_000)
         #expect(state.openGain == -5_000)
         #expect(state.lossLimitValue == 80_000)
-        #expect(state.percentAboveLossLimit == 10)
+        #expect(abs(state.percentToLossLimit - 100.0 / 9) < 1e-9)
+        state.account.highestValue = 110_000
+        #expect(state.lossLimitValue == 88_000, "measured from the highest value, not the start")
         state.account.value = 70_000
-        #expect(state.percentAboveLossLimit == 0, "never below zero once the limit is reached")
+        #expect(state.percentToLossLimit == 0, "never below zero once the limit is reached")
     }
 
     @Test func aRunningDeskWithOldPricesIsBehind() {

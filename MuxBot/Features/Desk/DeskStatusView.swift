@@ -47,7 +47,7 @@ struct DeskStatusView: View {
             if let sentence = DeskWords.statusSentence(state) {
                 Text(sentence).font(AppFont.body())
             }
-            Text("\(state.setup.engine) \(state.setup.version) · \(state.setup.coins.joined(separator: ", ")) · checked every \(DeskWords.hours(state.setup.checkEveryHours))")
+            Text("\(state.setup.settings) · \(state.setup.coins.joined(separator: ", ")) · checked every \(DeskWords.hours(state.setup.checkEveryHours))")
                 .font(AppFont.footnote())
                 .foregroundStyle(Color.secondaryText)
         }
@@ -70,9 +70,9 @@ struct DeskStatusView: View {
                         Figure(title: "Largest fall so far", value: DeskWords.percent(-state.account.largestFallPercent),
                                detail: state.account.largestFallAt.map { "Lowest \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "",
                                tone: state.account.largestFallPercent > 0 ? .loss : .neutral)
-                        Figure(title: "Above the loss limit", value: DeskWords.percent(state.percentAboveLossLimit, signed: false),
+                        Figure(title: "Can still fall before the loss limit", value: DeskWords.percent(state.percentToLossLimit, signed: false),
                                detail: "New buys stop at \(DeskWords.money(state.lossLimitValue))",
-                               tone: state.percentAboveLossLimit < state.setup.lossLimitPercent / 3 ? .loss : .neutral)
+                               tone: state.percentToLossLimit < state.setup.lossLimitPercent / 3 ? .loss : .neutral)
                     }
                 }
                 if let bitcoin = state.bitcoinChangePercent {

@@ -22,16 +22,15 @@ struct DeskState: Codable, Equatable, Sendable {
 
     /// What the Start card approved. A change to any of it is a new approval.
     struct Setup: Codable, Equatable, Sendable {
-        /// The trading code the desk runs, and its version.
-        var engine: String
-        var version: String
-        /// The settings' name, as the engine ships them.
+        /// The version of the desk's trading code; a new one is a change.
+        var engineVersion: String
+        /// The name of the settings it trades by.
         var settings: String
         var coins: [String]
         var startingBalance: Double
-        /// The most it may hold, as a multiple of the balance (1.5).
+        /// The most it may hold, as a multiple of what the account is worth.
         var maxHeldMultiple: Double
-        /// New buys stop when the account is this many percent below its start.
+        /// New buys stop when the account is this many percent below its highest value.
         var lossLimitPercent: Double
         var checkEveryHours: Double
         var startedAt: Date
@@ -40,6 +39,8 @@ struct DeskState: Codable, Equatable, Sendable {
     struct Account: Codable, Equatable, Sendable {
         /// What the simulated account is worth now, open positions at today's prices.
         var value: Double
+        /// The most it has been worth, which the loss limit is measured from.
+        var highestValue: Double
         /// The largest fall from a high so far, in percent, and when it bottomed.
         var largestFallPercent: Double
         var largestFallAt: Date?
@@ -108,16 +109,16 @@ extension DeskState {
 
     /// Open positions at today's prices, and the most the setup allows.
     var held: Double { positions.reduce(0) { $0 + $1.held } }
-    var maxHeld: Double { setup.startingBalance * setup.maxHeldMultiple }
+    var maxHeld: Double { max(0, account.value) * setup.maxHeldMultiple }
     /// Gain or loss on what's still held, not yet taken.
     var openGain: Double { positions.reduce(0) { $0 + $1.gain } }
 
-    /// The account value at which new buys stop, and how far above it the
-    /// account is now, in percent of the start (0 once reached).
-    var lossLimitValue: Double { setup.startingBalance * (1 - setup.lossLimitPercent / 100) }
-    var percentAboveLossLimit: Double {
-        guard setup.startingBalance > 0 else { return 0 }
-        return max(0, (account.value - lossLimitValue) / setup.startingBalance * 100)
+    /// The account value at which new buys stop, and how much further the
+    /// account can fall before that, in percent of its value now (0 once reached).
+    var lossLimitValue: Double { account.highestValue * (1 - setup.lossLimitPercent / 100) }
+    var percentToLossLimit: Double {
+        guard account.value > 0 else { return 0 }
+        return max(0, (account.value - lossLimitValue) / account.value * 100)
     }
 
     /// Prices older than one and a half check intervals: the desk has
@@ -163,9 +164,9 @@ extension DeskState {
         "": ["schema_version", "updated_at", "status", "pause", "setup", "account", "positions",
              "bitcoin_change_percent", "last_check", "trades"],
         "pause": ["by", "reason", "at"],
-        "setup": ["engine", "version", "settings", "coins", "starting_balance", "max_held_multiple",
+        "setup": ["engine_version", "settings", "coins", "starting_balance", "max_held_multiple",
                   "loss_limit_percent", "check_every_hours", "started_at"],
-        "account": ["value", "largest_fall_percent", "largest_fall_at"],
+        "account": ["value", "highest_value", "largest_fall_percent", "largest_fall_at"],
         "positions[]": ["coin", "size", "average_price", "price"],
         "last_check": ["at", "notes"],
         "last_check.notes[]": ["bot", "said", "sources"],
@@ -240,10 +241,10 @@ extension DeskState {
             updatedAt: now.addingTimeInterval(-40 * 60),
             status: .running,
             pause: nil,
-            setup: Setup(engine: "Sample strategy", version: "1.0", settings: "sample",
+            setup: Setup(engineVersion: "1", settings: "Sample settings",
                          coins: ["BTC", "ETH", "SOL", "XRP", "DOGE"], startingBalance: 100_000,
                          maxHeldMultiple: 1.5, lossLimitPercent: 25, checkEveryHours: 4, startedAt: start),
-            account: Account(value: 103_180, largestFallPercent: 6.4, largestFallAt: now.addingTimeInterval(-9 * 86_400)),
+            account: Account(value: 103_180, highestValue: 104_900, largestFallPercent: 6.4, largestFallAt: now.addingTimeInterval(-9 * 86_400)),
             positions: [
                 Position(coin: "ETH", size: 9.2, averagePrice: 3_410, price: 3_352),
                 Position(coin: "SOL", size: 140, averagePrice: 188.5, price: 194.2),
