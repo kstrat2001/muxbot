@@ -25,6 +25,15 @@ env:
     MUXBOT_ENTITLEMENTS_IOS=MuxBot-NoTeam.entitlements
 
 jobs:
+  # The trading desk's engine is plain Swift, so it's tested on Linux.
+  desk-engine:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path DeskEngine
+
   # Two jobs in parallel: each is a full compile on a 3-core runner (~2 to
   # 2.5 minutes), and the tests themselves take under 30 seconds.
   ios-build:
