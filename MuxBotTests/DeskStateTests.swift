@@ -102,5 +102,6 @@ struct DeskStateTests {
         }
         #expect(DeskWords.riskNotice.contains("simulated"))
         #expect(DeskWords.riskNotice.contains("isn't financial advice"))
+        #expect(DeskWords.riskNotice.contains("your own responsibility"))
     }
 }

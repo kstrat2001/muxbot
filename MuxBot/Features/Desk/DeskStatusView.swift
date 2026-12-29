@@ -209,7 +209,7 @@ enum DeskWords {
         }
     }
 
-    static let riskNotice = "Every trade here is simulated: no real money is used and no order is placed. Simulated results leave out costs a real account pays and don't predict future results. This isn't financial advice."
+    static let riskNotice = "Every trade here is simulated: no real money is used and no order is placed. Simulated results leave out costs a real account pays and don't predict future results. This isn't financial advice, and any real trade you make is your own responsibility."
 
     static func tone(_ amount: Double) -> Tone { amount > 0 ? .gain : amount < 0 ? .loss : .neutral }
 
