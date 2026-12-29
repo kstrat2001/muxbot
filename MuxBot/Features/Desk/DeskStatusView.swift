@@ -233,11 +233,14 @@ enum DeskWords {
             return nil
         case .paused:
             guard let pause = state.pause else { return "New buys are paused." }
-            let who = pause.by.lowercased() == "you" ? "You" : pause.by
-            return "New buys are paused. \(who) paused them: \(pause.reason) Resuming needs your Approve."
+            return "New buys are paused. \(who(pause)) paused them: \(pause.reason) Resuming needs your Approve."
         case .stopped:
             return "The desk is stopped. Nothing is bought or sold."
         }
+    }
+
+    static func who(_ pause: DeskState.Pause) -> String {
+        pause.by.lowercased() == "you" ? "You" : pause.by
     }
 
     static func hours(_ value: Double) -> String {
