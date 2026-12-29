@@ -74,6 +74,15 @@ final class Bot {
     /// usual, listed under Hidden, and shown again while something waits
     /// on you. Synced.
     var hiddenAt: Date?
+    /// The project this bot is on the team of: that project's own bot (its
+    /// lead). nil means the bot is a project itself, with a team of one or
+    /// more. Synced, so every device sees the same team.
+    var projectId: UUID?
+
+    /// The bot whose project this is: its own id, or its team's lead. The
+    /// work copy on this Mac belongs to the project, so the team shares it.
+    var projectKey: UUID { projectId ?? id }
+    var isTeamMember: Bool { projectId != nil }
 
     var isArchived: Bool { archivedAt != nil }
     var isHidden: Bool { hiddenAt != nil && archivedAt == nil }
@@ -97,24 +106,25 @@ final class Bot {
     // MARK: This machine only (`LocalBotState`, never synced)
 
     /// This Mac's darkmux workspace for the bot (a name darkmux resolves
-    /// under its worktrees; never a path) and the machine it's on.
+    /// under its worktrees; never a path) and the machine it's on. A team
+    /// member's are its project's.
     var workspaceName: String? {
-        get { LocalBotState.shared[id]?.workspaceName }
-        set { LocalBotState.shared.update(id) { $0.workspaceName = newValue } }
+        get { LocalBotState.shared[projectKey]?.workspaceName }
+        set { LocalBotState.shared.update(projectKey) { $0.workspaceName = newValue } }
     }
     var workspaceMachine: String? {
-        get { LocalBotState.shared[id]?.workspaceMachine }
-        set { LocalBotState.shared.update(id) { $0.workspaceMachine = newValue } }
+        get { LocalBotState.shared[projectKey]?.workspaceMachine }
+        set { LocalBotState.shared.update(projectKey) { $0.workspaceMachine = newValue } }
     }
     /// A local checkout you picked (security-scoped bookmark) and its
     /// folder name for display. darkmux makes a worktree of it.
     var folderBookmark: Data? {
-        get { LocalBotState.shared[id]?.folderBookmark }
-        set { LocalBotState.shared.update(id) { $0.folderBookmark = newValue } }
+        get { LocalBotState.shared[projectKey]?.folderBookmark }
+        set { LocalBotState.shared.update(projectKey) { $0.folderBookmark = newValue } }
     }
     var folderName: String? {
-        get { LocalBotState.shared[id]?.folderName }
-        set { LocalBotState.shared.update(id) { $0.folderName = newValue } }
+        get { LocalBotState.shared[projectKey]?.folderName }
+        set { LocalBotState.shared.update(projectKey) { $0.folderName = newValue } }
     }
 
     /// The newest task.

@@ -629,7 +629,11 @@ final class BotBrain {
     private func respond(to message: ChatMessage, text: String, context: ChatContext, store: BotStore,
                          element: PickedElement?, explicit: Intent?) async {
         // Archived bots aren't handed work or named (their own thread aside).
-        let bots = store.allBots().filter { !$0.isArchived || $0.id == context.botId }.map(\.summary)
+        // A team is closed: its bots hand work only to each other.
+        let all = store.allBots().filter { !$0.isArchived || $0.id == context.botId }
+        let speakerBot = context.botId.flatMap { id in all.first { $0.id == id } }
+        let reachable = Set(BotStore.handOffCandidates(speaker: speakerBot, among: all).map(\.id))
+        let bots = all.filter { reachable.contains($0.id) || $0.id == context.botId }.map(\.summary)
         let speaker = context.botId.flatMap { id in bots.first { $0.id == id } }
         let conversation = store.conversation(for: context)
         // "what's this?" about a picked element: explain it from its facts.

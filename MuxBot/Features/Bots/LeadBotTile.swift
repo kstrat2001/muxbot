@@ -12,6 +12,24 @@ enum SidebarLayout {
     static func sections(bots: [UUID]) -> [Section] {
         [.featured(.lead), .bots(bots.map(SidebarItem.bot)), .activity]
     }
+
+    /// The bots in list order with each team's members right under their
+    /// project, indented. A member whose project isn't listed stays where it is.
+    struct TeamRow<T> {
+        var bot: T
+        var isMember: Bool
+    }
+
+    static func teamOrder<T>(_ bots: [T], id: (T) -> UUID, projectId: (T) -> UUID?) -> [TeamRow<T>] {
+        let listed = Set(bots.map(id))
+        var result: [TeamRow<T>] = []
+        for bot in bots {
+            if let project = projectId(bot), listed.contains(project) { continue }
+            result.append(TeamRow(bot: bot, isMember: projectId(bot) != nil))
+            result += bots.filter { projectId($0) == id(bot) }.map { TeamRow(bot: $0, isMember: true) }
+        }
+        return result
+    }
 }
 
 /// Mux Bot, the guide, featured above the bots: a large face with its name

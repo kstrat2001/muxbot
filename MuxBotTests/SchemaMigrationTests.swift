@@ -183,6 +183,26 @@ struct SchemaMigrationTests {
         #expect(bot.archivedAt == nil && !bot.isArchived)
     }
 
+    @Test func aV5StoreOpensAsV6AndEveryBotIsItsOwnProject() throws {
+        let dir = tempDir()
+        let url = dir.appendingPathComponent("MuxBot.store")
+        let schema = Schema(versionedSchema: SchemaV5.self)
+        let v5 = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)])
+        let writer = ModelContext(v5)
+        let old = SchemaV5.Bot(name: "site", instructions: "Site")
+        old.useCaseId = "website"
+        old.hiddenAt = Date(timeIntervalSince1970: 1_800_000_000)
+        writer.insert(old)
+        try writer.save()
+        let id = old.id
+
+        let container = try SharedModelContainer.open(storeURL: url, local: LocalBotState(fileURL: dir.appendingPathComponent("local.json")), cloudSync: false)
+        let bot = try #require(try ModelContext(container).fetch(FetchDescriptor<Bot>()).first { $0.id == id })
+        #expect(bot.useCaseId == "website")
+        #expect(bot.hiddenAt == Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(bot.projectId == nil && bot.projectKey == id, "a bot from before teams is its own project")
+    }
+
     @Test func renamingKeepsTheLookAndPickedLooksStick() {
         let bot = Bot(name: "humancodereader", instructions: "")
         let suggested = bot.look
@@ -250,14 +270,14 @@ struct SchemaMigrationTests {
     @Test func theSyncedModelsAreCloudKitSafe() {
         // No unique constraints, every attribute optional or defaulted, every
         // relationship optional: what CloudKit sync requires.
-        for entity in Schema(versionedSchema: SchemaV5.self).entities {
+        for entity in Schema(versionedSchema: SchemaV6.self).entities {
             #expect(entity.uniquenessConstraints.isEmpty, "\(entity.name)")
             for rel in entity.relationships { #expect(rel.isOptional, "\(entity.name).\(rel.name)") }
             for attr in entity.attributes where !attr.isOptional {
                 #expect(attr.defaultValue != nil, "\(entity.name).\(attr.name) needs a default")
             }
         }
-        let bot = Schema(versionedSchema: SchemaV5.self).entities.first { $0.name == "Bot" }
+        let bot = Schema(versionedSchema: SchemaV6.self).entities.first { $0.name == "Bot" }
         let names = Set(bot?.attributes.map(\.name) ?? [])
         #expect(names.isDisjoint(with: ["workspaceName", "workspaceMachine", "folderBookmark", "folderName", "modelName"]))
     }
