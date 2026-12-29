@@ -28,4 +28,14 @@ Coin prices often overshoot and bounce back. The engine buys a little when a coi
 - Fees apply both ways, slippage to every order that takes the market price, and funding to what's held.
 - An account worth nothing or less is wiped out and stays at zero.
 
+## Testing on past prices
+
+`desk-replay` runs the rules over price files and compares them with holding Bitcoin, holding every coin equally, and buying at random as often under the same caps:
+
+```bash
+swift run -c release --package-path DeskEngine desk-replay <prices folder> <settings.json> <from> <to> <output folder> [balance] [random runs]
+```
+
+Dates are `YYYY-MM-DD` in UTC, and `<to>` isn't included. Each coin has `BTC.csv` (`time,open,high,low,close,volume`, time in milliseconds when the bar opens, volume in dollars) and `BTC.funding.csv` (`time,rate`). A coin may start late or end early: one that ends is sold at its last price. A gap, a price that can't be real or a missing funding file stops the run. It writes `report.json` (shares, not percents; times in seconds) and `equity.csv`.
+
 `swift test --package-path DeskEngine` runs the tests on a Mac or Linux.

@@ -6,7 +6,7 @@ public struct Bar: Codable, Equatable, Sendable {
     public var high: Double
     public var low: Double
     public var close: Double
-    /// Coins traded.
+    /// Dollars traded.
     public var volume: Double
 
     public init(open: Double, high: Double, low: Double, close: Double, volume: Double) {
@@ -53,16 +53,15 @@ struct CoinTrack: Codable, Equatable, Sendable {
         // A plain mean until there are enough bars, then an exponential one.
         average += (bar.close - average) * max(1 / Double(barsSeen), 2 / (length + 1))
 
-        let traded = bar.volume * bar.close
         if var current = today, current.number == day {
             current.high = max(current.high, bar.high)
             current.low = min(current.low, bar.low)
             current.close = bar.close
-            current.traded += traded
+            current.traded += bar.volume
             today = current
         } else {
             if let current = today { fullDays = Array((fullDays + [current]).suffix(settings.rangeDays)) }
-            today = Day(number: day, high: bar.high, low: bar.low, close: bar.close, traded: traded)
+            today = Day(number: day, high: bar.high, low: bar.low, close: bar.close, traded: bar.volume)
         }
     }
 

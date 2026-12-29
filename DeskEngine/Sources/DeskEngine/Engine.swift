@@ -53,12 +53,17 @@ public struct Engine: Codable, Equatable, Sendable {
     /// The largest fall from that, counting each bar's lowest prices.
     public private(set) var largestFall = 0.0
 
+    /// What slippage has cost so far, already part of each trade's price.
+    public private(set) var slippagePaid = 0.0
+
     private var tracks: [String: CoinTrack] = [:]
     private var orders: [String: Order] = [:]
     private var turns: [String: Turn] = [:]
     /// What trims have lost today.
     private var trimLoss = 0.0
     private var trimDay = 0
+    /// Buys at random instead of by the rules, to compare against.
+    var randomBuys: RandomBuys?
 
     /// Decided at a bar's close, filled on a later bar or not at all.
     private struct Order: Codable, Equatable, Sendable {
@@ -97,7 +102,7 @@ public struct Engine: Codable, Equatable, Sendable {
     public mutating func resume() { isPaused = false }
 
     /// Runs one bar for every coin that has one, and returns its trades.
-    /// `funding` is each coin's rate for this bar.
+    /// `funding` is each coin's rate due at `time`.
     public mutating func add(_ bars: [String: Bar], funding: [String: Double] = [:], at time: Int) throws(Problem) -> [Trade] {
         guard time % (settings.barMinutes * 60) == 0, time > lastTime ?? Int.min else { throw .time(time) }
         lastTime = time
@@ -111,6 +116,9 @@ public struct Engine: Codable, Equatable, Sendable {
             for coin in coins { prices[coin] = bars[coin]!.close }
             return []
         }
+
+        // Funding falls due as the bar opens, on what was held until then.
+        for coin in coins { account.payFunding(coin, rate: funding[coin] ?? 0, price: bars[coin]!.open) }
 
         // At the open: orders that take the market price, sales first.
         var trades: [Trade] = []
@@ -126,7 +134,6 @@ public struct Engine: Codable, Equatable, Sendable {
 
         for coin in coins {
             prices[coin] = bars[coin]!.close
-            account.payFunding(coin, rate: funding[coin] ?? 0, price: bars[coin]!.close)
             tracks[coin, default: CoinTrack()].add(bars[coin]!, day: day, settings: settings)
         }
         if state != .wipedOut {
@@ -186,18 +193,21 @@ public struct Engine: Codable, Equatable, Sendable {
         let size = dollars / price
         let fee = account.buy(coin, size: size, price: price, feeRate: settings.feeRate)
         turns[coin] = nil
+        if order.price == nil { slippagePaid += size * bar.open * settings.slippage }
         trades.append(Trade(time: time, coin: coin, reason: order.reason, size: size, price: price, fee: fee, gain: 0))
     }
 
     private mutating func fillGain(_ coin: String, _ bar: Bar, _ time: Int, _ trades: inout [Trade]) {
         guard let order = orders[coin], order.reason == .gain, let resting = order.price, bar.high > resting else { return }
         orders[coin] = nil
-        sell(coin, size: order.amount, price: max(resting, bar.open), .gain, time, &trades)
+        sell(coin, size: order.amount, price: max(resting, bar.open), .gain, time, &trades, slipped: false)
     }
 
-    private mutating func sell(_ coin: String, size: Double, price: Double, _ reason: Trade.Reason, _ time: Int, _ trades: inout [Trade]) {
+    private mutating func sell(_ coin: String, size: Double, price: Double, _ reason: Trade.Reason, _ time: Int, _ trades: inout [Trade],
+                               slipped: Bool = true) {
         guard let sale = account.sell(coin, size: size, price: price, feeRate: settings.feeRate) else { return }
         if reason == .trim { trimLoss -= sale.gain }
+        if slipped { slippagePaid += sale.size * price * settings.slippage / (1 - settings.slippage) }
         if account.holdings[coin] == nil { turns[coin] = nil }
         trades.append(Trade(time: time, coin: coin, reason: reason, size: sale.size, price: price, fee: sale.fee, gain: sale.gain))
     }
@@ -263,7 +273,15 @@ public struct Engine: Codable, Equatable, Sendable {
         }
         // First buys only as far as there are places for new coins.
         orders = orders.filter { $0.value.reason != .firstBuy }
-        for coin in candidates.prefix(max(0, settings.maximumCoins - account.holdings.count)) {
+        let places = max(0, settings.maximumCoins - account.holdings.count)
+        if randomBuys != nil {
+            // Any coin that trades enough, at the next bar's opening price.
+            for coin in randomBuys!.pick(candidates.sorted(), upTo: places) {
+                orders[coin] = Order(reason: .firstBuy, amount: max(0, value) * settings.maximumPerCoin * settings.firstBuyShare, price: nil)
+            }
+            return
+        }
+        for coin in candidates.prefix(places) {
             orders[coin] = Order(reason: .firstBuy,
                                  amount: max(0, value) * settings.maximumPerCoin * settings.firstBuyShare,
                                  price: tracks[coin]!.average * (1 - settings.firstBuyBelowAverage))
@@ -307,6 +325,9 @@ public struct Engine: Codable, Equatable, Sendable {
     }
 
     private mutating func laterBuy(_ holding: Holding, of coin: String, _ bar: Bar) -> Order? {
+        if randomBuys != nil {
+            return randomBuys!.later() ? laterOrder(holding, of: coin, bar) : nil
+        }
         let step = settings.step * (1 + settings.stepPerRange * (tracks[coin]?.dailyRange ?? 0)
                                       + settings.stepPerHeld * heldShare(coin, bar.close))
         guard bar.close < holding.averagePrice * (1 - step) else {
@@ -317,6 +338,10 @@ public struct Engine: Codable, Equatable, Sendable {
         if case let .up(before) = turns[coin] { lowest = min(before, bar.low) }
         turns[coin] = .up(lowest: lowest)
         guard bar.close >= lowest * (1 + settings.turnUp) else { return nil }
+        return laterOrder(holding, of: coin, bar)
+    }
+
+    private func laterOrder(_ holding: Holding, of coin: String, _ bar: Bar) -> Order? {
         let dollars = min(holding.paid * settings.laterBuyShare, room(for: coin, at: bar.close))
         guard dollars > 0, dollars >= settings.minimumOrder else { return nil }
         return Order(reason: .laterBuy, amount: dollars, price: nil)

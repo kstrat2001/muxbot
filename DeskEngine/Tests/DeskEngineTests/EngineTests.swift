@@ -15,10 +15,10 @@ private func plain(_ change: (inout Settings) -> Void = { _ in }) -> Settings {
     return settings
 }
 
-private func bar(_ open: Double, _ high: Double, _ low: Double, _ close: Double, volume: Double = 1000) -> Bar {
+private func bar(_ open: Double, _ high: Double, _ low: Double, _ close: Double, volume: Double = 100_000) -> Bar {
     Bar(open: open, high: high, low: low, close: close, volume: volume)
 }
-private func flat(_ price: Double, volume: Double = 1000) -> Bar { bar(price, price, price, price, volume: volume) }
+private func flat(_ price: Double, volume: Double = 100_000) -> Bar { bar(price, price, price, price, volume: volume) }
 
 /// Feeds days in order.
 private struct Desk {
@@ -99,6 +99,8 @@ struct EngineTests {
         var desk = try Desk(plain { $0.feeRate = 0.01 })
         for _ in 0..<3 { try desk.add(flat(100)) }
         try desk.add(bar(100, 100, 89, 90), funding: 0.002)
+        #expect(desk.engine.account.fundingPaid == 0, "bought after it fell due")
+        try desk.add(flat(90), funding: 0.002)
         let trades = try desk.add(bar(90, 200, 90, 100))
         #expect(trades.map(\.reason) == [.gain])
         // 1,000 dollars bought, a tenth gained after both fees and funding.
@@ -216,7 +218,7 @@ struct EngineTests {
     @Test func coinsThatMoveMostComeFirstAndThinOnesNever() throws {
         var desk = try Desk(plain { $0.minimumDailyTraded = 50_000 })
         for _ in 0..<3 {
-            try desk.add(["calm": bar(100, 101, 99, 100), "lively": bar(100, 110, 90.5, 100), "thin": bar(100, 150, 91, 100, volume: 1)])
+            try desk.add(["calm": bar(100, 101, 99, 100), "lively": bar(100, 110, 90.5, 100), "thin": bar(100, 150, 91, 100, volume: 100)])
         }
         let dip = bar(100, 100, 50, 80)
         #expect(try desk.add(["calm": dip, "lively": dip, "thin": dip]).map(\.coin) == ["lively"])
@@ -266,6 +268,36 @@ struct EngineTests {
         #expect(close(engine.value, 10_000 + trades.reduce(0) { $0 + $1.gain - $1.fee } - account.fundingPaid + open))
         let (again, sameTrades) = try walk(savingAt: 1500)
         #expect(again == engine && sameTrades == trades)
+    }
+
+    @Test func pricesWithNoPatternEarnNothing() throws {
+        // Random walks with no costs: any steady gain would mean the engine
+        // sees prices it couldn't have known. Each bar is 20 small moves.
+        var seed: UInt64 = 7
+        var changes: [Double] = []
+        for _ in 0..<300 {
+            var engine = try Engine(settings: plain {
+                $0.barMinutes = 60; $0.averageDays = 1; $0.rangeDays = 1; $0.firstBuyBelowAverage = 0.01; $0.firstBuyShare = 0.3
+                $0.step = 0.02; $0.turnUp = 0.003; $0.gain = 0.01
+            }, startingBalance: 10_000)
+            var price = 100.0
+            for hour in 0..<(20 * 24) {
+                var one = flat(price)
+                for _ in 0..<20 {
+                    seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                    price *= seed >> 63 == 0 ? 1.002 : 0.998
+                    one.high = max(one.high, price)
+                    one.low = min(one.low, price)
+                }
+                one.close = price
+                _ = try engine.add(["A": one], at: hour * 3600)
+            }
+            changes.append(engine.value / 10_000 - 1)
+        }
+        let mean = changes.reduce(0, +) / 300
+        let spread = (changes.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / 299).squareRoot()
+        #expect(spread > 0.02, "it did trade")
+        #expect(abs(mean) < 3 * spread / 300.0.squareRoot(), "mean \(mean), spread \(spread)")
     }
 
     @Test func badSettingsAndTimesAreRefusedByName() throws {
