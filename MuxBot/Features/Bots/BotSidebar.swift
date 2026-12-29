@@ -39,8 +39,10 @@ struct BotSidebar: View {
                 .botContextMenu(nil)   // ⌘1 (Go menu) opens it from the keyboard
             }
             Section {
-                ForEach(bots) { bot in
+                ForEach(SidebarLayout.teamOrder(bots, id: \.id, projectId: \.projectId), id: \.bot.id) { entry in
+                    let bot = entry.bot
                     Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id), state: NeedsYou.shownState(bot))
+                        .padding(.leading, entry.isMember ? Spacing.lg : 0)
                         #if os(macOS)
                         .modifier(SidebarInfoButton(bot: bot))   // inside the row, so the tag stays outermost
                         #endif

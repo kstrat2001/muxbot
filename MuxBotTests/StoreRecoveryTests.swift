@@ -22,7 +22,7 @@ struct StoreRecoveryTests {
 
     @Test func aStoreFromAnUnknownSchemaIsFromANewerApp() throws {
         let url = dirs.make().appendingPathComponent("MuxBot.store")
-        let schema = Schema(SchemaV5.models + [FutureOnlyThing.self])
+        let schema = Schema(SchemaV6.models + [FutureOnlyThing.self])
         let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)])
         let context = ModelContext(container)
         context.insert(FutureOnlyThing())

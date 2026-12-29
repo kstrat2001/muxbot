@@ -38,9 +38,11 @@ struct BotStore {
     /// Mac). Nil when it can. Something waiting on you doesn't block: an
     /// archived bot's runs leave Needs you (`NeedsYou.isWaiting`) and come
     /// back with Restore, so an old card nobody can see never holds it.
+    /// A project is archived with its team, so a member's run blocks it too.
     static func archiveBlocker(_ bot: Bot) -> String? {
-        if (bot.runs ?? []).contains(where: { $0.phase.isActive }) {
-            return String(localized: "\(bot.name) has a run going. Stop it or let it finish, then archive.")
+        let members = bot.isTeamMember ? [] : bot.modelContext.map { BotStore(context: $0).members(of: bot) } ?? []
+        for one in [bot] + members where (one.runs ?? []).contains(where: { $0.phase.isActive }) {
+            return String(localized: "\(one.name) has a run going. Stop it or let it finish, then archive.")
         }
         return nil
     }
@@ -48,22 +50,68 @@ struct BotStore {
     /// Moves a bot out of the lists. Its thread, runs, links and work copy
     /// stay as they are, so Restore brings it back exactly.
     func archive(_ bot: Bot) {
-        bot.archivedAt = Date()
+        let now = Date()
+        for one in [bot] + members(of: bot) { one.archivedAt = now }
         save()
     }
 
     /// Back in the lists from Archived or Hidden.
     func restore(_ bot: Bot) {
-        bot.archivedAt = nil
-        bot.hiddenAt = nil
+        // A member comes back with its project, never into an archived one.
+        let project = bot.projectId.flatMap { self.bot(id: $0) }
+        for one in [bot] + members(of: bot) + (project.map { [$0] } ?? []) {
+            one.archivedAt = nil
+            one.hiddenAt = nil
+        }
         save()
     }
 
     /// Out of the sidebar and Home only: runs, previews and hand-offs go on
     /// as before, and it shows again while something waits on you.
     func hide(_ bot: Bot) {
-        bot.hiddenAt = Date()
+        let now = Date()
+        for one in [bot] + members(of: bot) { one.hiddenAt = now }
         save()
+    }
+
+    // MARK: Teams
+
+    /// A project's team members, oldest first (the project's own bot is
+    /// its lead and isn't one of them). Empty for a team member.
+    func members(of project: Bot) -> [Bot] {
+        guard !project.isTeamMember else { return [] }
+        let id: UUID? = project.id
+        let descriptor = FetchDescriptor<Bot>(predicate: #Predicate { $0.projectId == id }, sortBy: [SortDescriptor(\.createdAt)])
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    /// The whole team a bot is on: the project's own bot first, then its
+    /// members. A bot that is its own project with no members is a team of one.
+    func team(of bot: Bot) -> [Bot] {
+        guard let project = bot.projectId.flatMap({ self.bot(id: $0) }) ?? (bot.isTeamMember ? nil : bot) else { return [bot] }
+        return [project] + members(of: project)
+    }
+
+    /// Adds a bot to a project's team. A member of a team joins its
+    /// project's team, never a team inside a team.
+    @discardableResult
+    func addMember(name: String, instructions: String, systemImage: String = "sparkles", to project: Bot) -> Bot {
+        let member = add(name: name, instructions: instructions, systemImage: systemImage)
+        member.projectId = project.projectKey
+        save()
+        return member
+    }
+
+    /// Who a bot may hand work to. A team is closed: inside it, only its
+    /// own bots; outside, no team's members. The lead bot (`speaker` nil)
+    /// may reach any project, a team's lead included.
+    static func handOffCandidates(speaker: Bot?, among bots: [Bot]) -> [Bot] {
+        guard let speaker else { return bots.filter { !$0.isTeamMember } }
+        let key = speaker.projectKey
+        let inTeam = bots.filter { $0.projectKey == key }
+        if speaker.isTeamMember || inTeam.count > 1 { return inTeam }
+        let teamProjects = Set(bots.compactMap(\.projectId))
+        return bots.filter { !$0.isTeamMember && !teamProjects.contains($0.id) }
     }
 
     /// Hidden bots, most recently hidden first.
@@ -264,6 +312,8 @@ struct BotStore {
     /// Deletes a bot with its runs, resources and thread, and forgets its
     /// machine-local state. darkmux's work copy is left alone.
     func delete(_ bot: Bot) {
+        // A project goes with its team; a member goes alone.
+        for member in members(of: bot) { delete(member) }
         let id = bot.id
         let botId: UUID? = id
         for thread in (try? context.fetch(FetchDescriptor<ChatConversation>(predicate: #Predicate { $0.roleId == botId }))) ?? [] {
