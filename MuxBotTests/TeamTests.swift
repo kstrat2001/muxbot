@@ -44,7 +44,8 @@ struct TeamTests {
         let run = store.proposeRun(task: "read the market", crew: .researcher, on: analyst)
         store.apply(.approve, to: run)
         #expect(BotStore.archiveBlocker(desk) != nil, "a member's run going holds the project")
-        store.apply(.cancel, to: run)
+        store.apply(.stop, to: run)
+        #expect(BotStore.archiveBlocker(desk) == nil)
 
         store.archive(desk)
         #expect(desk.isArchived && analyst.isArchived)
