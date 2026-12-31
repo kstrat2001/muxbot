@@ -49,10 +49,7 @@ struct DeskDashboard: View {
                     showingStrategy = false
                 }
             } else if width >= Self.wideWidth {
-                // A tall window lists the latest trades under the team,
-                // as many as fit; a shorter one keeps them beside the chart.
                 ViewThatFits(in: .vertical) {
-                    ForEach([14, 11, 8, 6, 4], id: \.self) { tall(trades: $0) }
                     wide
                     ScrollView { wide }
                 }
@@ -64,6 +61,7 @@ struct DeskDashboard: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
+    /// The chart and the trades beside it take a tall window's extra room.
     private var wide: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
             header(isWide: true)
@@ -72,24 +70,8 @@ struct DeskDashboard: View {
                 DeskChart(state: state).frame(minWidth: 300)
                 heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
-            .frame(minHeight: 200, idealHeight: 230, maxHeight: 620)
+            .frame(minHeight: 200, idealHeight: 230, maxHeight: 720)
             DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
-            notice
-        }
-        .padding(Spacing.lg)
-    }
-
-    private func tall(trades: Int) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
-            header(isWide: true)
-            DeskFigures(state: state, columns: 4)
-            HStack(alignment: .top, spacing: Spacing.xl) {
-                DeskChart(state: state).frame(minWidth: 300)
-                DeskHeld(state: state).frame(width: max(240, min(330, width * 0.36)))
-            }
-            .frame(minHeight: 260, idealHeight: 300, maxHeight: 340)
-            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
-            DeskLatestTrades(state: state, count: trades)
             notice
         }
         .padding(Spacing.lg)
@@ -98,7 +80,7 @@ struct DeskDashboard: View {
     /// What's held, and as many of the latest trades as fit under it.
     private var heldAndLatest: some View {
         ViewThatFits(in: .vertical) {
-            ForEach([4, 3, 2, 1], id: \.self) { count in
+            ForEach([14, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1], id: \.self) { count in
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     DeskHeld(state: state)
                     DeskLatestTrades(state: state, count: count)

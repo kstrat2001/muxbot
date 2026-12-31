@@ -216,6 +216,7 @@ struct DeskSplit: View {
                 if showsDesk {
                     DeskScreen(bot: desk).id(desk.id)
                         .frame(minWidth: 380, idealWidth: 860, maxWidth: .infinity, maxHeight: .infinity)
+                        .layoutPriority(1)   // a wide window's room goes to the desk
                 }
                 VStack(spacing: 0) {
                     if showsDesk { chatHeader(bot) }
