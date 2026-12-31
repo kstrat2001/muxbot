@@ -11,6 +11,8 @@ struct DeskDashboard: View {
     /// Sample figures: a tag says so beside the title.
     var isSample = false
     var bots: [Bot] = []
+    /// The bot the chat is with, outlined in the team.
+    var talkingTo: UUID?
     var openBot: (Bot) -> Void = { _ in }
     /// A new strategy you want: a card to approve, or tried on the sample.
     var change: (DeskPlan) -> Void = { _ in }
@@ -62,7 +64,7 @@ struct DeskDashboard: View {
                 heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
             .frame(minHeight: 200, idealHeight: 230, maxHeight: 420)
-            DeskTeamView(state: state, bots: bots, openBot: openBot)
+            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
             notice
         }
         .padding(Spacing.lg)
@@ -99,7 +101,7 @@ struct DeskDashboard: View {
                     DeskHeld(state: state)
                     DeskLatestTrades(state: state, count: 6)
                 case .team:
-                    DeskTeamView(state: state, bots: bots, isCompact: true, openBot: openBot)
+                    DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, isCompact: true, openBot: openBot)
                 }
                 notice
             }

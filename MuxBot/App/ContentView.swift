@@ -197,7 +197,7 @@ struct ContentView: View {
                 Group {
                     switch router.sidebar {
                     case .activity?: ActivityView()
-                    case let .bot(id)?: BotThreadView(context: .bot(id)).id(id)
+                    case let .bot(id)?: DeskSplit(botId: id)
                     case .lead?: BotThreadView(context: .lead)
                     case nil:
                         // No bots yet: start with what you want to get done.

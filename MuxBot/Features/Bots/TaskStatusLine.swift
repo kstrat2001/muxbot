@@ -71,14 +71,14 @@ struct TaskStatusLine: View {
         let inReview = brain.runs.review(for: bot) != nil
         let canPreview = brain.runs.canPreview(bot)
         let showsChanges = !inReview && bot.workspaceName != nil
-        let isDesk = Desk.isDesk(bot)
+        let desk = Desk.desk(of: bot, in: store)
         VStack(spacing: 0) {
             // In review, the Preview toggle sits on the review card's own row.
             if inReview { ReviewCardView(bot: bot, canPreview: canPreview) }
-            if !inReview && (canPreview || showsChanges || isDesk) {
+            if !inReview && (canPreview || showsChanges || desk != nil) {
                 HStack(spacing: Spacing.sm) {
                     if canPreview { PreviewToggle() }
-                    if isDesk { DeskButton(bot: bot) }
+                    if let desk { DeskButton(bot: desk) }
                     if showsChanges { pending } else { Spacer(minLength: 0) }
                 }
                 .font(AppFont.footnote())

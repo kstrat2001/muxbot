@@ -88,11 +88,6 @@ struct BotThreadView: View {
                         }
                     }
                 }
-            } else if router.showDesk, isWide, let bot, Desk.isDesk(bot), !bot.isArchived {
-                HSplitView {
-                    DeskScreen(bot: bot).frame(minWidth: 380, idealWidth: 860, maxWidth: .infinity, maxHeight: .infinity)
-                    chat.frame(minWidth: 300, idealWidth: 340, maxWidth: 700)
-                }
             } else {
                 chat
             }
