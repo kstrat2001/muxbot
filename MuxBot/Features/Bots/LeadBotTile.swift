@@ -18,6 +18,27 @@ enum SidebarLayout {
     struct TeamRow<T> {
         var bot: T
         var isMember: Bool
+        /// Under a project: how many of its team aren't shown.
+        var folded = 0
+        var teamSize = 0
+    }
+
+    /// A team is one row until you open it. Folded, it still shows a member
+    /// that `stays`: the one you're chatting with, or one waiting on you.
+    static func folding<T>(_ rows: [TeamRow<T>], id: (T) -> UUID, projectId: (T) -> UUID?,
+                           open: Set<UUID>, stays: (T) -> Bool) -> [TeamRow<T>] {
+        let listed = Set(rows.map { id($0.bot) })
+        func isFolded(_ row: TeamRow<T>) -> Bool {
+            guard let project = projectId(row.bot), listed.contains(project) else { return false }
+            return !open.contains(project) && !stays(row.bot)
+        }
+        return rows.filter { !isFolded($0) }.map { row in
+            let team = rows.filter { projectId($0.bot) == id(row.bot) }
+            var row = row
+            row.teamSize = team.count
+            row.folded = team.filter(isFolded).count
+            return row
+        }
     }
 
     static func teamOrder<T>(_ bots: [T], id: (T) -> UUID, projectId: (T) -> UUID?) -> [TeamRow<T>] {

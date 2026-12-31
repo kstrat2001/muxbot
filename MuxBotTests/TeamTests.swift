@@ -96,4 +96,22 @@ struct TeamTests {
         #expect(rows.map(\.bot.id) == [desk.id, analyst.id, site.id, orphan.id])
         #expect(rows.map(\.isMember) == [false, true, false, true])
     }
+    @Test func aTeamIsOneRowUntilOpened() {
+        struct Row { var id: UUID; var project: UUID? }
+        let desk = Row(id: UUID(), project: nil)
+        let analyst = Row(id: UUID(), project: desk.id)
+        let reviewer = Row(id: UUID(), project: desk.id)
+        let orphan = Row(id: UUID(), project: UUID())
+        let rows = SidebarLayout.teamOrder([desk, analyst, reviewer, orphan], id: \.id, projectId: \.project)
+        func shown(open: Set<UUID> = [], stays: UUID? = nil) -> [SidebarLayout.TeamRow<Row>] {
+            SidebarLayout.folding(rows, id: \.id, projectId: \.project, open: open) { $0.id == stays }
+        }
+        #expect(shown().map(\.bot.id) == [desk.id, orphan.id])
+        #expect(shown().map(\.folded) == [2, 0])
+        #expect(shown().map(\.teamSize) == [2, 0])
+        #expect(shown(stays: reviewer.id).map(\.bot.id) == [desk.id, reviewer.id, orphan.id], "the one you’re chatting with")
+        #expect(shown(stays: reviewer.id).first?.folded == 1)
+        #expect(shown(open: [desk.id]).map(\.bot.id) == [desk.id, analyst.id, reviewer.id, orphan.id])
+        #expect(shown(open: [desk.id]).first?.folded == 0)
+    }
 }

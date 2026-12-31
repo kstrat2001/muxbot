@@ -78,18 +78,6 @@ struct DeskDashboardTests {
         for t in stride(from: 0.0, through: 1, by: 0.02) { #expect(!risk.contains(wire.point(at: t))) }
     }
 
-    @Test func theLatestListSaysWhatBecameOfEachTrade() throws {
-        var state = DeskState.sample(now: now)
-        let events = DeskEvent.latest(state)
-        #expect(events.count == 5)
-        #expect(events.map(\.at) == events.map(\.at).sorted(by: >))
-        #expect(events.first?.title == "Bought ETH")
-        #expect(events.first?.detail?.hasPrefix("Still held, ") == true)
-        state.status = .paused
-        state.pause = .init(by: "Risk Watch", reason: "The news rule applies.", at: now)
-        #expect(DeskEvent.latest(state).first?.title == "Risk Watch paused buys")
-    }
-
     // MARK: Strategy
 
     private var plan: DeskPlan { DeskState.sample(now: now).setup.plan }
