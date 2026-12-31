@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// A trading desk bot: made from the trading desk use case. Its status is
@@ -6,6 +7,13 @@ enum Desk {
     static let useCaseId = "trading-desk"
 
     static func isDesk(_ bot: Bot) -> Bool { bot.useCaseId == useCaseId }
+
+    /// The desk a bot works on: its own, or its project's when it's on the
+    /// team. nil for every other bot, and an archived one.
+    @MainActor static func desk(of bot: Bot, in store: BotStore) -> Bot? {
+        guard !bot.isArchived, let lead = store.team(of: bot).first, isDesk(lead), !lead.isTeamMember else { return nil }
+        return lead
+    }
 
     /// A bot may pause new buys at once; only you can resume. False makes
     /// the bots ask first.
@@ -43,7 +51,8 @@ struct DeskScreen: View {
     var body: some View {
         switch Desk.shown(for: bot) {
         case let .state(state, isSample):
-            DeskDashboard(state: state, isSample: isSample, bots: BotStore(context: context).team(of: bot)) { member in
+            DeskDashboard(state: state, isSample: isSample, bots: BotStore(context: context).team(of: bot),
+                          talkingTo: router.context.botId) { member in
                 router.showDeskSheet = false
                 router.navigate(to: .bot(member.id))
             } change: { plan in
@@ -98,4 +107,66 @@ struct DeskButton: View {
             }
         #endif
     }
+}
+
+/// A bot's thread and, for a trading desk's team on the Mac, the desk beside
+/// it. The desk stays as it is while you go from one of its bots to another:
+/// only the chat changes.
+struct DeskSplit: View {
+    let botId: UUID
+
+    #if os(macOS)
+    @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
+    @Environment(BotBrain.self) private var brain
+    @Query private var bots: [Bot]
+
+    private var bot: Bot? { bots.first { $0.id == botId } }
+    private var desk: Bot? { bot.flatMap { Desk.desk(of: $0, in: BotStore(context: context)) } }
+
+    /// A site preview takes the desk's place while it's open.
+    private var showsPreview: Bool {
+        guard router.showPreview, let bot else { return false }
+        return brain.runs.previewURL(for: bot) != nil || brain.runs.livePreviews[bot.id] != nil
+    }
+
+    var body: some View {
+        if let desk, let bot {
+            let showsDesk = router.showDesk && !showsPreview
+            // The chat keeps its place in the split, so showing or hiding
+            // the desk never rebuilds it.
+            HSplitView {
+                if showsDesk {
+                    DeskScreen(bot: desk).id(desk.id)
+                        .frame(minWidth: 380, idealWidth: 860, maxWidth: .infinity, maxHeight: .infinity)
+                }
+                VStack(spacing: 0) {
+                    if showsDesk { chatHeader(bot) }
+                    BotThreadView(context: .bot(botId)).id(botId)
+                }
+                .frame(minWidth: 300, idealWidth: showsDesk ? 340 : 900, maxWidth: showsDesk ? 700 : .infinity, maxHeight: .infinity)
+            }
+        } else {
+            BotThreadView(context: .bot(botId)).id(botId)
+        }
+    }
+
+    /// Who the chat beside the desk is with.
+    private func chatHeader(_ bot: Bot) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Spacing.sm) {
+                BotAvatarView(look: bot.look, mood: AvatarMood(NeedsYou.shownState(bot)), size: 28, blinkId: bot.id)
+                Text(bot.name).font(AppFont.headline()).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, Spacing.sm)
+            Divider()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+    #else
+    var body: some View { BotThreadView(context: .bot(botId)).id(botId) }
+    #endif
 }

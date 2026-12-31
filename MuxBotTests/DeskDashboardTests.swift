@@ -78,16 +78,30 @@ struct DeskDashboardTests {
         for t in stride(from: 0.0, through: 1, by: 0.02) { #expect(!risk.contains(wire.point(at: t))) }
     }
 
-    @Test func theLatestListSaysWhatBecameOfEachTrade() throws {
+    @Test func theQuickLookSaysWhatBecameOfEachTrade() {
         var state = DeskState.sample(now: now)
-        let events = DeskEvent.latest(state)
-        #expect(events.count == 5)
-        #expect(events.map(\.at) == events.map(\.at).sorted(by: >))
-        #expect(events.first?.title == "Bought ETH")
-        #expect(events.first?.detail?.hasPrefix("Still held, ") == true)
+        let items = QuickLookItem.trades(state, now: now)
+        #expect(items.count == QuickLookItem.limit)
+        #expect(items.first?.title == "Bought ETH")
+        #expect(items.first?.detail.hasPrefix("Still held, ") == true)
         state.status = .paused
         state.pause = .init(by: "Risk Watch", reason: "The news rule applies.", at: now)
-        #expect(DeskEvent.latest(state).first?.title == "Risk Watch paused buys")
+        #expect(QuickLookItem.trades(state, now: now).first?.title == "Risk Watch paused buys")
+    }
+
+    @MainActor @Test func theQuickLookPutsWhatWaitsOnYouFirst() {
+        let done = BotRun(task: "Make the header blue", crew: .coder)
+        done.phase = .done
+        done.changedFiles = ["a.css +1 −1", "b.css +1 −1"]
+        #expect(QuickLookItem.item(done).detail.hasPrefix("2 files changed · "))
+        let waiting = BotRun(task: "Add a footer", crew: .coder)
+        #expect(QuickLookItem.item(waiting).detail.hasPrefix("Waiting for you · "))
+        waiting.createdAt = done.createdAt.addingTimeInterval(-600)
+        let store = TestStore.fresh()
+        let bot = store.add(name: "Site", instructions: "")
+        done.bot = bot
+        waiting.bot = bot
+        #expect(QuickLookItem.items(for: bot).map(\.title) == ["Add a footer", "Make the header blue"])
     }
 
     // MARK: Strategy

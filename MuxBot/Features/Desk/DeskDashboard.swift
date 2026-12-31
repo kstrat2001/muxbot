@@ -11,6 +11,8 @@ struct DeskDashboard: View {
     /// Sample figures: a tag says so beside the title.
     var isSample = false
     var bots: [Bot] = []
+    /// The bot the chat is with, outlined in the team.
+    var talkingTo: UUID?
     var openBot: (Bot) -> Void = { _ in }
     /// A new strategy you want: a card to approve, or tried on the sample.
     var change: (DeskPlan) -> Void = { _ in }
@@ -41,7 +43,10 @@ struct DeskDashboard: View {
                     showingStrategy = false
                 }
             } else if width >= Self.wideWidth {
+                // A tall window lists the latest trades under the team,
+                // as many as fit; a shorter one keeps them beside the chart.
                 ViewThatFits(in: .vertical) {
+                    ForEach([14, 11, 8, 6, 4], id: \.self) { tall(trades: $0) }
                     wide
                     ScrollView { wide }
                 }
@@ -62,7 +67,23 @@ struct DeskDashboard: View {
                 heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
             .frame(minHeight: 200, idealHeight: 230, maxHeight: 420)
-            DeskTeamView(state: state, bots: bots, openBot: openBot)
+            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
+            notice
+        }
+        .padding(Spacing.lg)
+    }
+
+    private func tall(trades: Int) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            header(isWide: true)
+            DeskFigures(state: state, columns: 4)
+            HStack(alignment: .top, spacing: Spacing.xl) {
+                DeskChart(state: state).frame(minWidth: 300)
+                DeskHeld(state: state).frame(width: max(240, min(330, width * 0.36)))
+            }
+            .frame(minHeight: 260, idealHeight: 300, maxHeight: 340)
+            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
+            DeskLatestTrades(state: state, count: trades)
             notice
         }
         .padding(Spacing.lg)
@@ -99,7 +120,7 @@ struct DeskDashboard: View {
                     DeskHeld(state: state)
                     DeskLatestTrades(state: state, count: 6)
                 case .team:
-                    DeskTeamView(state: state, bots: bots, isCompact: true, openBot: openBot)
+                    DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, isCompact: true, openBot: openBot)
                 }
                 notice
             }

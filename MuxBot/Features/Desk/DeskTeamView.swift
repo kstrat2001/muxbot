@@ -6,6 +6,7 @@ struct DeskTeamView: View {
     let state: DeskState
     /// The project's bots, for their names and looks and to open their threads.
     var bots: [Bot] = []
+    var talkingTo: UUID?
     /// Stacked for a narrow screen.
     var isCompact = false
     var openBot: (Bot) -> Void = { _ in }
@@ -184,6 +185,7 @@ struct DeskTeamView: View {
         let member = bot(role)
         let isLive = current.map { $0.from == .bot(role) || $0.to == .bot(role) } ?? false
         let waits = state.status == .paused && playing == nil && (role == .risk || role == .lead)
+        let isOpen = member != nil && member?.id == talkingTo
         let mood: AvatarMood = waits ? .needsYou : current?.to == .bot(role) ? .thinking : isLive ? .running : .idle
         return Button { if let member { openBot(member) } } label: {
             HStack(spacing: Spacing.sm) {
@@ -201,13 +203,15 @@ struct DeskTeamView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: CornerRadius.md))
             .overlay(RoundedRectangle(cornerRadius: CornerRadius.md)
-                .stroke(waits ? Color.brandRed : isLive ? Color.brandBlue : Color.secondaryText.opacity(0.3), lineWidth: waits || isLive ? 2 : 1))
+                .stroke(waits ? Color.brandRed : isLive ? Color.brandBlue : isOpen ? Color.brandGreen : Color.secondaryText.opacity(0.3),
+                        lineWidth: waits || isLive || isOpen ? 2 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         // Not `disabled`, which would dim what the bot says.
         .allowsHitTesting(member != nil)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
         .anchorPreference(key: PlacesKey.self, value: .bounds) { [.bot(role): $0] }
     }
 

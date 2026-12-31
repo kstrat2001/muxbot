@@ -12,6 +12,8 @@ struct BotSidebar: View {
     /// a hidden one comes back while something waits on you.
     @Query(sort: \Bot.createdAt) private var allBots: [Bot]
     @State private var showHidden = false
+    /// Bots whose quick look is open, remembered on this device.
+    @AppStorage("openQuickLooks") private var openLooks = ""
     private var bots: [Bot] { allBots.filter(BotStore.isListed) }
     private var archived: [Bot] { allBots.filter(\.isArchived) }
     /// Hidden and not back up top for something waiting on you.
@@ -39,18 +41,18 @@ struct BotSidebar: View {
                 .botContextMenu(nil)   // ⌘1 (Go menu) opens it from the keyboard
             }
             Section {
-                ForEach(SidebarLayout.teamOrder(bots, id: \.id, projectId: \.projectId), id: \.bot.id) { entry in
-                    let bot = entry.bot
-                    Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id), state: NeedsYou.shownState(bot), line: Desk.line(for: bot))
-                        .padding(.leading, entry.isMember ? Spacing.lg : 0)
-                        #if os(macOS)
-                        .modifier(SidebarInfoButton(bot: bot))   // inside the row, so the tag stays outermost
-                        #endif
-                        .tag(SidebarItem.bot(bot.id))
-                        .id(bot.id)
-                        .help(Self.waitingText(bot) ?? bot.name)
-                        .accessibilityValue(Self.waitingText(bot) ?? "")
-                        .botContextMenu(bot)
+                ForEach(rows) { row in
+                    switch row {
+                    case let .bot(entry): botRow(entry)
+                    case let .look(item, bot, isMember):
+                        Button { open(item, of: bot) } label: { QuickLookRow(item: item) }
+                            .buttonStyle(.plain)
+                            .padding(.leading, isMember ? Spacing.lg * 2 : Spacing.lg)
+                    case let .nothing(bot, isMember):
+                        Text("Nothing yet. Ask \(bot.name) to start something.")
+                            .font(AppFont.caption()).foregroundStyle(Color.secondaryText)
+                            .padding(.leading, isMember ? Spacing.lg * 2 : Spacing.lg)
+                    }
                 }
                 // One way in: projects first, a bot with no project last.
                 Button { router.showStartProject = true } label: {
@@ -68,7 +70,6 @@ struct BotSidebar: View {
             } header: {
                 Text("Bots")
             }
-            latestOnTheDesk
             if !hidden.isEmpty {
                 // Hidden bots open in place, at the bottom of the list, and
                 // keep working; one waiting on you is back up top meanwhile.
@@ -125,17 +126,82 @@ struct BotSidebar: View {
         }
     }
 
-    /// What the trading desk just did; a tap opens the desk.
-    @ViewBuilder private var latestOnTheDesk: some View {
-        if let desk = bots.first(where: { Desk.isDesk($0) && !$0.isTeamMember }),
-           case let .state(state, isSample) = Desk.shown(for: desk), !state.trades.isEmpty {
-            Section(isSample ? "Latest on the desk (sample)" : "Latest on the desk") {
-                ForEach(DeskEvent.latest(state)) { event in
-                    Button { router.sidebar = .bot(desk.id); router.showDesk = true } label: { DeskEventRow(event: event) }
-                        .buttonStyle(.plain)
-                }
+    private enum Row: Identifiable {
+        case bot(SidebarLayout.TeamRow<Bot>)
+        case look(QuickLookItem, Bot, isMember: Bool)
+        case nothing(Bot, isMember: Bool)
+
+        var id: String {
+            switch self {
+            case let .bot(entry): entry.bot.id.uuidString
+            case let .look(item, bot, _): "\(bot.id) \(item.id)"
+            case let .nothing(bot, _): "\(bot.id) nothing"
             }
         }
+    }
+
+    /// Each bot, with its open quick look under it (after its team, for a project).
+    private var rows: [Row] {
+        var rows: [Row] = [], after: [Row] = []
+        for entry in teamRows {
+            if !entry.isMember { rows += after; after = [] }
+            rows.append(.bot(entry))
+            guard openIds.contains(entry.bot.id) else { continue }
+            let items = QuickLookItem.items(for: entry.bot)
+            let look: [Row] = !items.isEmpty ? items.map { .look($0, entry.bot, isMember: entry.isMember) }
+                : entry.teamSize > 0 ? [] : [.nothing(entry.bot, isMember: entry.isMember)]
+            if entry.teamSize > 0 { after = look } else { rows += look }
+        }
+        return rows + after
+    }
+
+    private func open(_ item: QuickLookItem, of bot: Bot) {
+        switch item.target {
+        case .desk: router.sidebar = .bot(bot.id); router.showDesk = true
+        case let .run(id): if let run = bot.runs?.first(where: { $0.id == id }) { router.open(run) }
+        }
+    }
+
+    private func botRow(_ entry: SidebarLayout.TeamRow<Bot>) -> some View {
+        let bot = entry.bot
+        return Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id) || (entry.folded > 0 && foldedUnread(bot)),
+                        state: NeedsYou.shownState(bot), line: Desk.line(for: bot),
+                        arrow: QuickLookArrow(name: bot.name, folded: entry.folded, isOpen: openIds.contains(bot.id)) { toggleLook(bot) })
+            .padding(.leading, entry.isMember ? Spacing.lg : 0)
+            #if os(macOS)
+            .modifier(SidebarInfoButton(bot: bot))   // inside the row, so the tag stays outermost
+            #endif
+            .tag(SidebarItem.bot(bot.id))
+            .id(bot.id)
+            .help(Self.waitingText(bot) ?? bot.name)
+            .accessibilityValue(Self.waitingText(bot) ?? "")
+            .botContextMenu(bot)
+    }
+
+    private var teamRows: [SidebarLayout.TeamRow<Bot>] {
+        SidebarLayout.folding(SidebarLayout.teamOrder(bots, id: \.id, projectId: \.projectId),
+                              id: \.id, projectId: \.projectId, open: openIds) { bot in
+            router.sidebar == .bot(bot.id) || NeedsYou.shownState(bot) == .needsYou
+        }
+    }
+
+    private var openIds: Set<UUID> { Set(openLooks.split(separator: ",").compactMap { UUID(uuidString: String($0)) }) }
+
+    /// Folding a team while you're chatting with one of it goes back to the
+    /// project's own chat, so the list is one row again.
+    private func toggleLook(_ project: Bot) {
+        var open = openIds
+        if open.remove(project.id) == nil {
+            open.insert(project.id)
+        } else if case let .bot(id)? = router.sidebar, bots.contains(where: { $0.id == id && $0.projectId == project.id }) {
+            router.sidebar = .bot(project.id)
+        }
+        openLooks = open.map(\.uuidString).sorted().joined(separator: ",")
+    }
+
+    /// A folded team's news shows on its project's row.
+    private func foldedUnread(_ project: Bot) -> Bool {
+        bots.contains { $0.projectId == project.id && unread($0.id) }
     }
 
     private func unread(_ botId: UUID?) -> Bool {
@@ -157,7 +223,8 @@ struct BotSidebar: View {
     static let rowPadding: CGFloat = 0
     #endif
 
-    static func row(name: String, look: BotLook, id: UUID?, unread: Bool, state: BotState?, line: String? = nil) -> some View {
+    static func row(name: String, look: BotLook, id: UUID?, unread: Bool, state: BotState?, line: String? = nil,
+                    arrow: QuickLookArrow? = nil) -> some View {
         HStack(spacing: Spacing.sm) {
             BotAvatarView(look: look, mood: state.map(AvatarMood.init) ?? .idle, size: Self.avatarSize, blinkId: id)
             VStack(alignment: .leading, spacing: 1) {
@@ -173,6 +240,7 @@ struct BotSidebar: View {
             if let state, state != .ready {
                 StatusBadge(kind: state.kind)
             }
+            if let arrow { arrow }
         }
         .padding(.vertical, Self.rowPadding)
     }
