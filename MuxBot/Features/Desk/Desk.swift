@@ -222,7 +222,7 @@ struct DeskSplit: View {
                     if showsDesk { chatHeader(bot) }
                     BotThreadView(context: .bot(botId)).id(botId)
                 }
-                .frame(minWidth: 300, idealWidth: showsDesk ? 340 : 900, maxWidth: showsDesk ? 700 : .infinity, maxHeight: .infinity)
+                .frame(minWidth: showsDesk ? 340 : 300, idealWidth: showsDesk ? 340 : 900, maxWidth: showsDesk ? 700 : .infinity, maxHeight: .infinity)
             }
         } else {
             BotThreadView(context: .bot(botId)).id(botId)

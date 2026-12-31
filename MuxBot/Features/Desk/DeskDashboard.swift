@@ -72,6 +72,7 @@ struct DeskDashboard: View {
             }
             .frame(minHeight: 200, idealHeight: 230, maxHeight: 720)
             DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
+                .fixedSize(horizontal: false, vertical: true)   // spare height goes to the chart
             notice
         }
         .padding(Spacing.lg)
