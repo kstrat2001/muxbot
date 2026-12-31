@@ -7,7 +7,7 @@ import Observation
 /// a sleep or a quit it runs the hours it missed, with the same result.
 @MainActor @Observable
 final class DeskRunner {
-    static let shared = DeskRunner(store: .shared, prices: isAvailable ? HyperliquidPrices() : nil)
+    static let shared = DeskRunner(store: .shared, prices: isAvailable ? HyperliquidPrices() : nil, news: .shared)
 
     /// Real prices only in a Debug build for the Mac that asks for them
     /// (MUXBOT_DESK_REAL_PRICES in Config/Local.xcconfig). Off for everyone
@@ -25,11 +25,13 @@ final class DeskRunner {
 
     @ObservationIgnored private let store: DeskStore
     @ObservationIgnored private let prices: (any DeskPriceSource)?
+    @ObservationIgnored private let news: DeskNews?
     @ObservationIgnored private var busy: Set<UUID> = []
     @ObservationIgnored private var retryAt: [UUID: Date] = [:]
     @ObservationIgnored private var loop: Task<Void, Never>?
 
-    init(store: DeskStore, prices: (any DeskPriceSource)?) {
+    init(store: DeskStore, prices: (any DeskPriceSource)?, news: DeskNews? = nil) {
+        self.news = news
         self.store = store
         self.prices = prices
     }
@@ -61,11 +63,12 @@ final class DeskRunner {
                 (bars, funding) = try await Self.fetch(Set(state.setup.coins + [DeskTrader.bitcoin]), from: from, to: to, prices)
                 guard bars[DeskTrader.bitcoin]?[to - DeskTrader.hour] != nil else { throw URLError(.resourceUnavailable) }
             }
+            await news?.refresh(now: now)
             // You may have stopped, paused or started over meanwhile.
             guard case let .success(current)? = store[project], current.status != .stopped,
                   current.setup.startedAt == trader.startedAt else { return }
             var (next, after) = (current, trader)
-            try after.run(bars, funding: funding, state: &next)
+            try after.run(bars, funding: funding, news: news?.brief(now: now) ?? .off, state: &next)
             if next != current { try store.save(next, for: project) }
             if after != trader { try store.save(after, for: project) }
             problems[project] = nil

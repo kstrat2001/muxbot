@@ -6,6 +6,7 @@ Mux Bot and everything else in this repository, including its trading desk, is f
 
 - **Simulated only.** The trading desk makes simulated trades with made-up money. It isn't built to place real orders, connect to an exchange account, or hold money, coins or keys.
 - **Prices.** Sample prices are made up. If you build the app yourself and turn on real prices, your copy reads them from Hyperliquid's public data on your own connection, and you must follow Hyperliquid's terms. This project has no connection to Hyperliquid.
+- **News.** Headlines come from the Federal Reserve's and the SEC's public feeds, on your own connection. This project has no connection to either, and neither endorses it. A headline can be late or missing.
 - **Not advice.** Nothing the app, its bots or its models say or show is financial, investment, legal or tax advice, or a recommendation to buy, sell or hold anything. The authors aren't your broker, adviser or fiduciary.
 - **Results aren't predictions.** Simulated and past results have built-in limits. They can leave out or misjudge costs, delays, missing prices and what a real order would do to the price. They don't show what a real account would have made and don't predict future results.
 - **It can be wrong.** Prices can be late or missing, the code can have bugs, and AI models make things up. Check anything that matters to you elsewhere.

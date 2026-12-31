@@ -663,6 +663,17 @@ final class BotBrain {
             store.postGuideCard(.nextSteps(status: next.status, steps: next.steps), summary: next.status, in: context)
             return
         }
+        // "Any news?" on a trading desk: the headlines as published.
+        if let bot = context.botId.flatMap(store.bot(id:)), element == nil, explicit == nil || explicit == .ask,
+           DeskNews.isAsked(text), Desk.desk(of: bot, in: store) != nil {
+            message.intentRaw = Intent.ask.rawValue
+            beginThinking(context)
+            defer { endThinking(context) }
+            await DeskNews.shared.refresh()
+            store.append(.assistant, DeskNews.shared.answer(), to: conversation)
+            store.save()
+            return
+        }
         if let bot = context.botId.flatMap(store.bot(id:)), element == nil, explicit == nil, let action = AppAction.match(text) {
             message.intentRaw = Intent.ask.rawValue
             if let why = action.unavailable(for: bot, runs: runs, store: store) {

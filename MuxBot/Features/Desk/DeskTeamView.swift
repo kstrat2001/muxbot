@@ -9,6 +9,7 @@ struct DeskTeamView: View {
     var talkingTo: UUID?
     /// Stacked for a narrow screen.
     var isCompact = false
+    var isSample = false
     var openBot: (Bot) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,6 +17,7 @@ struct DeskTeamView: View {
     @State private var playing: (step: Int, since: Date)?
     @State private var replays = 0
     @State private var showingTrades = false
+    @State private var showingNews = false
 
     static let travel: TimeInterval = 1.1
     static let pause: TimeInterval = 1.0
@@ -143,7 +145,12 @@ struct DeskTeamView: View {
         Group {
             switch place {
             case .prices: Text("Prices")
-            case .news: Text("News")
+            case .news:
+                Button("News") { showingNews = true }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentText)
+                    .help("Official headlines, and which sources the desk reads")
+                    .popover(isPresented: $showingNews) { DeskNewsView(news: .shared, isSample: isSample) }
             default:
                 Button("\(state.trades.count) trades") { showingTrades = true }
                     .buttonStyle(.plain)
