@@ -67,7 +67,15 @@ struct DeskDashboardTests {
     @Test func aWireRunsBetweenFacingSides() {
         let wire = Wire(from: CGRect(x: 0, y: 0, width: 10, height: 10), to: CGRect(x: 50, y: 40, width: 10, height: 10))
         #expect(wire.point(at: 0) == CGPoint(x: 10, y: 5))
-        #expect(wire.point(at: 1) == CGPoint(x: 50, y: 45))
+        #expect(wire.point(at: 1) == CGPoint(x: 55, y: 40), "into the top, from the row above")
+        let level = Wire(from: CGRect(x: 0, y: 0, width: 10, height: 10), to: CGRect(x: 50, y: 0, width: 10, height: 10))
+        #expect(level.point(at: 1) == CGPoint(x: 50, y: 5))
+    }
+
+    @Test func theReviewersWireStaysClearOfRiskWatch() {
+        let risk = CGRect(x: 300, y: 90, width: 180, height: 76)
+        let wire = Wire(from: CGRect(x: 90, y: 180, width: 180, height: 76), to: CGRect(x: 510, y: 90, width: 180, height: 76))
+        for t in stride(from: 0.0, through: 1, by: 0.02) { #expect(!risk.contains(wire.point(at: t))) }
     }
 
     @Test func theLatestListSaysWhatBecameOfEachTrade() throws {

@@ -118,13 +118,15 @@ struct DeskTeamView: View {
         .overlayPreferenceValue(PlacesKey.self) { places in
             GeometryReader { proxy in
                 if let playing, let step = current, let from = places[step.from], let to = places[step.to] {
-                    let wire = Wire(from: proxy[from], to: proxy[to])
+                    // An answer runs back along the same wire.
+                    let isAnswer = Self.wires.contains { $0 == (step.to, step.from) }
+                    let wire = isAnswer ? Wire(from: proxy[to], to: proxy[from]) : Wire(from: proxy[from], to: proxy[to])
                     TimelineView(.animation) { timeline in
                         let t = min(1, timeline.date.timeIntervalSince(playing.since) / Self.travel)
                         Circle().fill(Color.brandBlue)
                             .frame(width: 12, height: 12)
                             .shadow(color: .brandBlue.opacity(0.6), radius: 4)
-                            .position(wire.point(at: t * t * (3 - 2 * t)))
+                            .position(wire.point(at: isAnswer ? 1 - Self.ease(t) : Self.ease(t)))
                             .opacity(t < 1 ? 1 : 0)
                     }
                 }
@@ -133,6 +135,8 @@ struct DeskTeamView: View {
             .accessibilityHidden(true)
         }
     }
+
+    private static func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
     private func source(_ place: Place) -> some View {
         Group {
@@ -201,7 +205,8 @@ struct DeskTeamView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(member == nil)
+        // Not `disabled`, which would dim what the bot says.
+        .allowsHitTesting(member != nil)
         .accessibilityElement(children: .combine)
         .anchorPreference(key: PlacesKey.self, value: .bounds) { [.bot(role): $0] }
     }
@@ -219,7 +224,14 @@ struct Wire {
     var a: CGPoint, b: CGPoint, c1: CGPoint, c2: CGPoint
 
     init(from: CGRect, to: CGRect) {
-        if from.maxX <= to.minX || to.maxX <= from.minX {
+        if from.maxX <= to.minX, from.minY > to.maxY || from.maxY < to.minY {
+            // Another row: along its own row, then into the top or bottom,
+            // so it never runs behind the boxes between.
+            a = CGPoint(x: from.maxX, y: from.midY)
+            b = CGPoint(x: to.midX, y: from.minY > to.maxY ? to.maxY : to.minY)
+            let corner = CGPoint(x: b.x, y: a.y)
+            (c1, c2) = (corner, corner)
+        } else if from.maxX <= to.minX || to.maxX <= from.minX {
             let right = from.maxX <= to.minX
             a = CGPoint(x: right ? from.maxX : from.minX, y: from.midY)
             b = CGPoint(x: right ? to.minX : to.maxX, y: to.midY)
@@ -267,7 +279,7 @@ struct DeskTradesView: View {
                     DeskTradeRow(trade: trade, result: results[trade.id])
                     Divider()
                 }
-                Text("Each buy’s gain or loss is against its own price, before costs. A buy still held keeps moving with the price.")
+                Text("Each buy’s gain or loss is against its own price, before costs. A buy still held keeps moving with the price. A sale’s figure is the same gain as on the buys it sold, so count only one of them.")
                     .font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
             }
             .padding(Spacing.lg)

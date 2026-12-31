@@ -84,7 +84,7 @@ enum DeskWords {
     }
 
     static func price(_ value: Double) -> String {
-        value.formatted(.currency(code: "USD").precision(.significantDigits(2...6)))
+        value.formatted(.currency(code: "USD").precision(.significantDigits(2...(value < 1 ? 4 : 6))))
     }
 
     static func number(_ value: Double) -> String {

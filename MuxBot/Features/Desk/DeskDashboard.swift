@@ -55,11 +55,11 @@ struct DeskDashboard: View {
 
     private var wide: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            header
+            header(isWide: true)
             DeskFigures(state: state, columns: 4)
             HStack(alignment: .top, spacing: Spacing.xl) {
                 DeskChart(state: state).frame(minWidth: 300)
-                DeskHeld(state: state).frame(width: max(240, min(330, width * 0.36)))
+                heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
             .frame(minHeight: 200, idealHeight: 230, maxHeight: 420)
             DeskTeamView(state: state, bots: bots, openBot: openBot)
@@ -68,10 +68,24 @@ struct DeskDashboard: View {
         .padding(Spacing.lg)
     }
 
+    /// What's held, and as many of the latest trades as fit under it.
+    private var heldAndLatest: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach([4, 3, 2, 1], id: \.self) { count in
+                VStack(alignment: .leading, spacing: Spacing.md) {
+                    DeskHeld(state: state)
+                    DeskLatestTrades(state: state, count: count)
+                }
+            }
+            DeskHeld(state: state)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
     private var compact: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                header
+                header(isWide: false)
                 Picker("Section", selection: $section) {
                     ForEach(Section.allCases) { Text($0.title).tag($0) }
                 }
@@ -83,6 +97,7 @@ struct DeskDashboard: View {
                     DeskChart(state: state).frame(height: 260)
                 case .coins:
                     DeskHeld(state: state)
+                    DeskLatestTrades(state: state, count: 6)
                 case .team:
                     DeskTeamView(state: state, bots: bots, isCompact: true, openBot: openBot)
                 }
@@ -92,7 +107,16 @@ struct DeskDashboard: View {
         }
     }
 
-    private var header: some View {
+    @ViewBuilder private var strategyButton: some View {
+        if state.status != .stopped {
+            Button("Strategy: \(state.setup.plan.appetite?.title ?? String(localized: "Custom"))", systemImage: "slider.horizontal.3") { showingStrategy = true }
+                .buttonStyle(.bordered)
+                .fixedSize()
+                .help("How much risk the desk takes, and what its bots are told")
+        }
+    }
+
+    private func header(isWide: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.sm) {
                 StatusBadge(kind: DeskWords.kind(state))
@@ -102,16 +126,14 @@ struct DeskDashboard: View {
                     Text("Sample data")
                         .font(AppFont.caption(.semibold))
                         .padding(.horizontal, Spacing.sm).padding(.vertical, 2)
-                        .background(Color.brandOrange.opacity(0.25), in: Capsule())
+                        .background(Color.brandBlue.opacity(0.18), in: Capsule())
                         .help("Made-up figures. This isn’t a real desk.")
                 }
                 Spacer(minLength: 0)
-                if state.status != .stopped {
-                    Button("Strategy: \(state.setup.plan.appetite?.title ?? String(localized: "Custom"))", systemImage: "slider.horizontal.3") { showingStrategy = true }
-                        .buttonStyle(.bordered)
-                        .help("How much risk the desk takes, and what its bots are told")
-                }
+                if isWide { strategyButton }
             }
+            .lineLimit(1)
+            if !isWide { strategyButton }
             if let sentence = DeskWords.statusSentence(state) {
                 Text(sentence).font(AppFont.body())
             }
@@ -138,7 +160,7 @@ private struct DeskFigures: View {
             figure("Worth now", DeskWords.money(state.account.value), "Started at \(DeskWords.money(state.setup.startingBalance))")
             figure("Since the start", DeskWords.signedMoney(state.change), DeskWords.signedPercent(state.changePercent), DeskWords.tone(state.change))
             figure("Largest fall so far", DeskWords.percent(-state.account.largestFallPercent),
-                   state.account.largestFallAt.map { "Lowest \($0.formatted(date: .abbreviated, time: .omitted))" } ?? " ",
+                   state.account.largestFallAt.map { "Lowest \(DeskWords.timeAgo($0))" } ?? " ",
                    state.account.largestFallPercent > 0 ? .loss : .neutral)
             figure("Room to the loss limit", DeskWords.percent(state.percentToLossLimit, signed: false),
                    "Buys stop at \(DeskWords.money(state.lossLimitValue))",
@@ -297,6 +319,34 @@ private struct DeskHeld: View {
                         .foregroundStyle(DeskWords.tone(position.gain).color)
                 }
                 .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+// MARK: - Latest trades
+
+/// The newest trades and what became of them.
+private struct DeskLatestTrades: View {
+    let state: DeskState
+    let count: Int
+    @State private var showingAll = false
+
+    var body: some View {
+        let results = state.tradeResults
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack {
+                Text("Latest trades").font(AppFont.headline()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("See all") { showingAll = true }
+                    .buttonStyle(.borderless)
+                    .popover(isPresented: $showingAll) { DeskTradesView(state: state) }
+            }
+            if state.trades.isEmpty {
+                Text("No trades yet.").font(AppFont.body()).foregroundStyle(Color.secondaryText)
+            }
+            ForEach(state.trades.sorted { $0.at > $1.at }.prefix(count)) { trade in
+                DeskTradeRow(trade: trade, result: results[trade.id]).lineLimit(1).minimumScaleFactor(0.8)
             }
         }
     }
