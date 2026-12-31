@@ -27,32 +27,19 @@ enum Desk {
     }
 }
 
-/// The shelf's Desk button: the desk's status in a sheet.
-struct DeskButton: View {
+/// What the desk's screen shows for a bot: its figures, or why they can't be read.
+struct DeskScreen: View {
     let bot: Bot
-    @State private var showing = false
+    @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        Button("Desk", systemImage: "chart.line.uptrend.xyaxis") { showing = true }
-            .buttonStyle(.bordered)
-            .help("The trading desk's status (simulated)")
-            .sheet(isPresented: $showing) {
-                NavigationStack {
-                    status
-                        .navigationTitle(bot.name)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showing = false } }
-                        }
-                }
-                #if os(macOS)
-                .frame(minWidth: 520, minHeight: 560)
-                #endif
-            }
-    }
-
-    @ViewBuilder private var status: some View {
         switch Desk.shown(for: bot) {
-        case let .state(state, isSample): DeskStatusView(state: state, isSample: isSample)
+        case let .state(state, isSample):
+            DeskDashboard(state: state, isSample: isSample, bots: BotStore(context: context).team(of: bot)) { member in
+                router.showDeskSheet = false
+                router.navigate(to: .bot(member.id))
+            }
         case let .unreadable(error):
             VStack(alignment: .leading, spacing: Spacing.md) {
                 Text(error.sentence).font(AppFont.body())
@@ -60,5 +47,34 @@ struct DeskButton: View {
             }
             .padding(Spacing.lg)
         }
+    }
+}
+
+/// The shelf's Desk button. On the Mac it shows or hides the desk beside
+/// the chat; on iPhone and iPad it opens the desk on its own screen.
+struct DeskButton: View {
+    let bot: Bot
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        @Bindable var router = router
+        #if os(macOS)
+        Toggle("Desk", systemImage: "chart.line.uptrend.xyaxis", isOn: $router.showDesk)
+            .toggleStyle(.button)
+            .help(router.showDesk ? "Hide the trading desk" : "Show the trading desk (simulated)")
+        #else
+        Button("Desk", systemImage: "chart.line.uptrend.xyaxis") { router.showDeskSheet = true }
+            .buttonStyle(.bordered)
+            .sheet(isPresented: $router.showDeskSheet) {
+                NavigationStack {
+                    DeskScreen(bot: bot)
+                        .navigationTitle(bot.name)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { router.showDeskSheet = false } }
+                        }
+                }
+            }
+        #endif
     }
 }

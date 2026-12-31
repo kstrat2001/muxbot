@@ -37,6 +37,9 @@ struct MuxBotCommands: Commands {
             #endif
             Divider()
             Button("Pair with darkmux…") { router.showPairing = true; showMain() }
+            #if DEBUG
+            Button("Add Sample Trading Desk") { router.addSampleDesk = true; showMain() }
+            #endif
         }
         CommandMenu("Go") {
             Button(LeadBot.name) { router.tab = .bots; router.navigate(to: .lead); showMain() }

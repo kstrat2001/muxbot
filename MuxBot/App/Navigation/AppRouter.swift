@@ -48,6 +48,14 @@ final class AppRouter {
         // Hiding the preview brings the sidebar and its toggle back.
         didSet { if !showPreview { previewFullScreen = false } }
     }
+    /// A trading desk beside its chat (macOS).
+    var showDesk = true
+    /// A trading desk on its own screen (iPhone, iPad).
+    var showDeskSheet = false
+    #if DEBUG
+    /// Bot › Add Sample Trading Desk, in Debug builds only.
+    var addSampleDesk = false
+    #endif
     /// iPhone: the preview fills the thread (handy for picking).
     var previewFullScreen = false
     /// A run to scroll to (and briefly highlight) in its bot's conversation.

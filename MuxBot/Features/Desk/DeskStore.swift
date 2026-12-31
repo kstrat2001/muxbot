@@ -138,6 +138,7 @@ extension DeskState {
         DeskState(schemaVersion: schema, updatedAt: now, status: .running, pause: nil,
                   setup: Setup(plan, startedAt: now),
                   account: Account(value: plan.startingBalance, highestValue: plan.startingBalance, largestFallPercent: 0, largestFallAt: nil),
-                  positions: [], bitcoinChangePercent: nil, lastCheck: nil, trades: [])
+                  positions: [], bitcoinChangePercent: nil, lastCheck: nil, trades: [],
+                  history: [Point(at: now, value: plan.startingBalance, bitcoin: plan.startingBalance)])
     }
 }

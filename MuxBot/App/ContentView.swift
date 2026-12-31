@@ -58,6 +58,11 @@ struct ContentView: View {
         }
         #if DEBUG
         .task { openThreadFromLaunchArgument() }
+        .onChange(of: router.addSampleDesk) {
+            guard router.addSampleDesk else { return }
+            router.addSampleDesk = false
+            router.navigate(to: .bot(BotStore(context: context).addSampleDesk().id))
+        }
         #endif
         // A bot archived (here or on another device): its thread is left
         // and its preview here stops.
