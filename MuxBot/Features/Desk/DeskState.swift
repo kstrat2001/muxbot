@@ -33,6 +33,7 @@ struct DeskState: Codable, Equatable, Sendable {
         /// New buys stop when the account is this many percent below its highest value.
         var lossLimitPercent: Double
         var checkEveryHours: Double
+        var strategy: DeskStrategy
         var startedAt: Date
     }
 
@@ -185,7 +186,8 @@ extension DeskState {
              "bitcoin_change_percent", "last_check", "trades", "history"],
         "pause": ["by", "reason", "at"],
         "setup": ["engine_version", "settings", "coins", "starting_balance", "max_held_multiple",
-                  "loss_limit_percent", "check_every_hours", "started_at"],
+                  "loss_limit_percent", "check_every_hours", "strategy", "started_at"],
+        "setup.strategy": ["max_per_coin_percent", "first_buy_dip_percent", "ask_move_percent", "unclear_news", "note"],
         "account": ["value", "highest_value", "largest_fall_percent", "largest_fall_at"],
         "positions[]": ["coin", "size", "average_price", "price"],
         "last_check": ["at", "notes", "messages"],

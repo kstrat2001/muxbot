@@ -12,9 +12,12 @@ struct DeskDashboard: View {
     var isSample = false
     var bots: [Bot] = []
     var openBot: (Bot) -> Void = { _ in }
+    /// A new strategy you want: a card to approve, or tried on the sample.
+    var change: (DeskPlan) -> Void = { _ in }
 
     @State private var width: CGFloat = 0
     @State private var section = Section.account
+    @State private var showingStrategy = false
 
     enum Section: CaseIterable, Identifiable {
         case account, coins, team
@@ -33,7 +36,11 @@ struct DeskDashboard: View {
 
     var body: some View {
         Group {
-            if width >= Self.wideWidth {
+            if showingStrategy {
+                DeskStrategyView(plan: state.setup.plan, isSample: isSample, isWide: width >= Self.wideWidth, bots: bots, change: change) {
+                    showingStrategy = false
+                }
+            } else if width >= Self.wideWidth {
                 ViewThatFits(in: .vertical) {
                     wide
                     ScrollView { wide }
@@ -99,6 +106,11 @@ struct DeskDashboard: View {
                         .help("Made-up figures. This isn’t a real desk.")
                 }
                 Spacer(minLength: 0)
+                if state.status != .stopped {
+                    Button("Strategy: \(state.setup.plan.appetite?.title ?? String(localized: "Custom"))", systemImage: "slider.horizontal.3") { showingStrategy = true }
+                        .buttonStyle(.bordered)
+                        .help("How much risk the desk takes, and what its bots are told")
+                }
             }
             if let sentence = DeskWords.statusSentence(state) {
                 Text(sentence).font(AppFont.body())

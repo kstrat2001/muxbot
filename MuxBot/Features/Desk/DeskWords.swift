@@ -96,5 +96,10 @@ enum DeskWords {
         return (value / 100).formatted(signed ? style.sign(strategy: .always(includingZero: false)) : style)
     }
 
+    /// A setting: "1.5%", "20%".
+    static func share(_ value: Double) -> String {
+        (value / 100).formatted(.percent.precision(.fractionLength(0...1)))
+    }
+
     static func signedPercent(_ value: Double) -> String { percent(value) }
 }

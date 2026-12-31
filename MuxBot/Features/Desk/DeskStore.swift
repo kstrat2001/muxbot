@@ -37,6 +37,9 @@ final class DeskStore {
         return DeskStore(folder: support.appendingPathComponent("MuxBot/desks"), canRun: false)
     }()
 
+    /// Strategy changes tried on a project's sample figures: in memory only.
+    var samplePlans: [UUID: DeskPlan] = [:]
+
     /// nil when this project has no desk here.
     subscript(project: UUID) -> Result<DeskState, DeskState.ReadError>? { states[project] }
 

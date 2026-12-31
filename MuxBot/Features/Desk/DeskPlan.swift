@@ -12,6 +12,7 @@ struct DeskPlan: Codable, Equatable, Sendable {
     var maxHeldMultiple: Double
     var lossLimitPercent: Double
     var checkEveryHours: Double
+    var strategy = DeskStrategy.balanced
 
     struct Line: Equatable, Sendable, Identifiable {
         var title: String
@@ -27,9 +28,14 @@ struct DeskPlan: Codable, Equatable, Sendable {
             Line(title: String(localized: "Trading code"), value: String(localized: "Version \(engineVersion)")),
             Line(title: String(localized: "Coins"), value: coins.joined(separator: ", ")),
             Line(title: String(localized: "Simulated balance"), value: DeskWords.money(startingBalance)),
-            Line(title: String(localized: "Most it may hold"), value: String(localized: "\(DeskWords.number(maxHeldMultiple)) times the account")),
+            Line(title: String(localized: "Most it may hold"), value: String(localized: "\(DeskWords.share(maxHeldMultiple * 100)) of the account")),
             Line(title: String(localized: "Loss limit"), value: String(localized: "\(DeskWords.percent(lossLimitPercent, signed: false)) below its highest value")),
             Line(title: String(localized: "Checked every"), value: DeskWords.hours(checkEveryHours)),
+            Line(title: String(localized: "Most in one coin"), value: String(localized: "\(DeskWords.share(strategy.maxPerCoinPercent)) of the account")),
+            Line(title: String(localized: "First buy after a dip of"), value: DeskWords.share(strategy.firstBuyDipPercent)),
+            Line(title: String(localized: "Ask about a coin that moves"), value: String(localized: "\(DeskWords.share(strategy.askMovePercent)) in a day")),
+            Line(title: String(localized: "If news is unclear"), value: strategy.unclearNews.title),
+            Line(title: String(localized: "Your note to the team"), value: strategy.note.isEmpty ? String(localized: "None") : strategy.note),
         ]
     }
 
@@ -42,13 +48,13 @@ struct DeskPlan: Codable, Equatable, Sendable {
 extension DeskState.Setup {
     var plan: DeskPlan {
         DeskPlan(engineVersion: engineVersion, settings: settings, coins: coins, startingBalance: startingBalance,
-                 maxHeldMultiple: maxHeldMultiple, lossLimitPercent: lossLimitPercent, checkEveryHours: checkEveryHours)
+                 maxHeldMultiple: maxHeldMultiple, lossLimitPercent: lossLimitPercent, checkEveryHours: checkEveryHours, strategy: strategy)
     }
 
     init(_ plan: DeskPlan, startedAt: Date) {
         self.init(engineVersion: plan.engineVersion, settings: plan.settings, coins: plan.coins,
                   startingBalance: plan.startingBalance, maxHeldMultiple: plan.maxHeldMultiple,
-                  lossLimitPercent: plan.lossLimitPercent, checkEveryHours: plan.checkEveryHours, startedAt: startedAt)
+                  lossLimitPercent: plan.lossLimitPercent, checkEveryHours: plan.checkEveryHours, strategy: plan.strategy, startedAt: startedAt)
     }
 }
 

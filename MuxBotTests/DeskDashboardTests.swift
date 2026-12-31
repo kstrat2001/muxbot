@@ -70,7 +70,59 @@ struct DeskDashboardTests {
         #expect(wire.point(at: 1) == CGPoint(x: 50, y: 45))
     }
 
+    @Test func theLatestListSaysWhatBecameOfEachTrade() throws {
+        var state = DeskState.sample(now: now)
+        let events = DeskEvent.latest(state)
+        #expect(events.count == 5)
+        #expect(events.map(\.at) == events.map(\.at).sorted(by: >))
+        #expect(events.first?.title == "Bought ETH")
+        #expect(events.first?.detail?.hasPrefix("Still held, ") == true)
+        state.status = .paused
+        state.pause = .init(by: "Risk Watch", reason: "The news rule applies.", at: now)
+        #expect(DeskEvent.latest(state).first?.title == "Risk Watch paused buys")
+    }
+
+    // MARK: Strategy
+
+    private var plan: DeskPlan { DeskState.sample(now: now).setup.plan }
+
+    @Test func aRiskAppetiteSetsEverythingButYourNote() {
+        var plan = plan
+        #expect(plan.appetite == .balanced)
+        plan.strategy.note = "Watch for US rate decisions"
+        for appetite in DeskAppetite.allCases {
+            plan.apply(appetite)
+            #expect(plan.appetite == appetite)
+            #expect(plan.settings == appetite.title)
+            #expect(plan.strategy.note == "Watch for US rate decisions")
+        }
+        plan.lossLimitPercent = 10
+        #expect(plan.appetite == nil)
+        #expect(DeskStrategyView.finished(plan).settings == "Custom")
+    }
+
+    @Test func theSettingsReachTheBots() {
+        var new = plan
+        new.strategy.askMovePercent = 2.5
+        new.strategy.unclearNews = .pause
+        new.strategy.note = "Watch for US rate decisions"
+        let risk = DeskBrief.text(for: .risk, plan: new)
+        #expect(risk.contains("more than 2.5% in a day"))
+        #expect(risk.contains("pause new buys and ask the owner"))
+        #expect(risk.contains("Watch for US rate decisions"))
+        #expect(risk.contains("can’t trade, resume or change a limit"))
+        #expect(DeskBrief.text(for: .research, plan: new).contains("Watch for US rate decisions"))
+        #expect(DeskBrief.text(for: .market, plan: new) == DeskBrief.text(for: .market, plan: plan))
+        #expect(plan.changes(to: new).map(\.title) == ["Ask about a coin that moves", "If news is unclear", "Your note to the team"])
+    }
+
     #if os(macOS)
+    @Test(arguments: [900.0, 400])
+    func drawTheStrategy(_ width: Double) async throws {
+        try await draw(DeskStrategyView(plan: DeskState.sample().setup.plan, isSample: true, isWide: width > 600),
+                       width: width, height: 780, name: "desk-strategy-\(Int(width))")
+    }
+
     @Test(arguments: ["running", "paused"], [900.0, 400])
     func drawTheDesk(_ kind: String, _ width: Double) async throws {
         var state = DeskState.sample()
