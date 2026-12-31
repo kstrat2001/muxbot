@@ -1,14 +1,12 @@
 import Foundation
-import SwiftData
 import Testing
 @testable import MuxBot
 
 /// The desk stays beside the chat for every bot on its team.
 @Suite(.serialized) @MainActor
 struct DeskTeamTests {
-    @Test func everyBotOnTheTeamShowsTheSameDesk() throws {
-        let container = try SharedModelContainer.inMemory()
-        let store = BotStore(context: container.mainContext)
+    @Test func everyBotOnTheTeamShowsTheSameDesk() {
+        let store = TestStore.fresh()
         let desk = store.addSampleDesk()
         let team = store.team(of: desk)
         #expect(team.count == DeskRole.allCases.count)
