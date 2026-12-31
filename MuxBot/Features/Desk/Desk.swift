@@ -42,6 +42,51 @@ enum Desk {
     }
 }
 
+/// What you can do to the desk from its screen.
+enum DeskControl: Identifiable {
+    case start, pause, resume, stop
+    var id: Self { self }
+
+    static func offered(_ state: DeskState, isSample: Bool, canRun: Bool) -> [DeskControl] {
+        guard canRun else { return [] }
+        if isSample { return [.start] }
+        switch state.status {
+        case .running: return [.pause, .stop]
+        // Past its loss limit it never buys again.
+        case .paused: return state.pause?.reason == DeskWords.limitReached ? [.stop] : [.resume, .stop]
+        case .stopped: return [.start]
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .start: String(localized: "Start on real prices")
+        case .pause: String(localized: "Pause new buys")
+        case .resume: String(localized: "Resume buys")
+        case .stop: String(localized: "Stop the desk")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .start, .resume: "play.fill"
+        case .pause: "pause.fill"
+        case .stop: "stop.fill"
+        }
+    }
+}
+
+extension DeskPlan {
+    /// The same strategy on every coin the desk can trade, checked hourly.
+    var onRealPrices: DeskPlan {
+        var plan = self
+        plan.engineVersion = DeskTrader.engineVersion
+        plan.coins = DeskTrader.coins
+        plan.checkEveryHours = 1
+        return plan
+    }
+}
+
 /// What the desk's screen shows for a bot: its figures, or why they can't be read.
 struct DeskScreen: View {
     let bot: Bot
@@ -52,11 +97,15 @@ struct DeskScreen: View {
         switch Desk.shown(for: bot) {
         case let .state(state, isSample):
             DeskDashboard(state: state, isSample: isSample, bots: BotStore(context: context).team(of: bot),
-                          talkingTo: router.context.botId) { member in
+                          talkingTo: router.context.botId, problem: isSample ? nil : DeskRunner.shared.problems[bot.projectKey],
+                          controls: DeskControl.offered(state, isSample: isSample, canRun: DeskStore.shared.canRun),
+                          pastRuns: DeskStore.shared.pastRuns(of: bot.projectKey)) { member in
                 router.showDeskSheet = false
                 router.navigate(to: .bot(member.id))
             } change: { plan in
                 change(to: plan, from: state, isSample: isSample)
+            } control: { control in
+                carryOut(control, state)
             }
         case let .unreadable(error):
             VStack(alignment: .leading, spacing: Spacing.md) {
@@ -73,10 +122,38 @@ struct DeskScreen: View {
         if isSample {
             DeskStore.shared.samplePlans[bot.projectKey] = plan
         } else {
-            let store = BotStore(context: context)
-            store.proposeAction(.desk(.change(from: state.setup.plan, to: plan)), in: .bot(bot.projectKey))
-            router.showDeskSheet = false
+            propose(state.status == .stopped ? .start(plan) : .change(from: state.setup.plan, to: plan))
         }
+    }
+
+    /// The card waits in the project's own thread, which opens.
+    private func propose(_ proposal: DeskProposal) {
+        BotStore(context: context).proposeAction(.desk(proposal), in: .bot(bot.projectKey))
+        router.showDeskSheet = false
+        router.navigate(to: .bot(bot.projectKey))
+    }
+
+    /// Starting and resuming wait on a card; pausing and stopping never do.
+    private func carryOut(_ control: DeskControl, _ state: DeskState) {
+        let project = bot.projectKey
+        let note: String
+        do throws(DeskStore.Refusal) {
+            switch control {
+            case .start:
+                return propose(.start(state.setup.plan.onRealPrices))
+            case .resume:
+                if let pause = state.pause { propose(.resume(pause)) }
+                return
+            case .pause:
+                _ = try DeskStore.shared.pause(project, by: "you", reason: String(localized: "You asked to."))
+                note = String(localized: "New simulated buys are paused.")
+            case .stop:
+                try DeskStore.shared.stop(project)
+                note = String(localized: "The simulated desk is stopped.")
+            }
+        } catch { note = error.sentence }
+        let store = BotStore(context: context)
+        store.append(.system, note, to: store.conversation(for: .bot(project)))
     }
 }
 

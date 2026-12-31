@@ -26,6 +26,9 @@ final class DeskStore {
         for url in projects {
             let file = url.appendingPathComponent("desk-state.json")
             guard let id = UUID(uuidString: url.lastPathComponent), FileManager.default.fileExists(atPath: file.path) else { continue }
+            if let runs = try? Data(contentsOf: url.appendingPathComponent("past-runs.json")) {
+                past[id] = try? DeskState.decoder.decode([DeskPastRun].self, from: runs)
+            }
             guard let data = try? Data(contentsOf: file) else { states[id] = .failure(.notJSON); continue }
             do throws(DeskState.ReadError) { states[id] = .success(try DeskState.read(data)) } catch { states[id] = .failure(error) }
         }
@@ -34,8 +37,11 @@ final class DeskStore {
     static let shared: DeskStore = {
         if TestIsolation.isTesting { return DeskStore(folder: nil, canRun: false) }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return DeskStore(folder: support.appendingPathComponent("MuxBot/desks"), canRun: false)
+        return DeskStore(folder: support.appendingPathComponent("MuxBot/desks"), canRun: DeskRunner.isAvailable)
     }()
+
+    @ObservationIgnored private var traders: [UUID: DeskTrader] = [:]
+    private var past: [UUID: [DeskPastRun]] = [:]
 
     /// Strategy changes tried on a project's sample figures: in memory only.
     var samplePlans: [UUID: DeskPlan] = [:]
@@ -56,8 +62,62 @@ final class DeskStore {
         states[project] = .success(state)
     }
 
+    /// Desks that are on, paused ones included.
+    var startedProjects: [UUID] {
+        states.compactMap { id, state in (try? state.get()).flatMap { $0.status == .stopped ? nil : id } }
+    }
+
+    // MARK: Its trading
+
+    /// The desk's trading as it was left; nil before its first check. One
+    /// that can't be read is never guessed at or started over on its own.
+    func trader(for project: UUID) throws(Refusal) -> DeskTrader? {
+        guard case let .success(state)? = states[project] else { return nil }
+        if let trader = traders[project], trader.startedAt == state.setup.startedAt { return trader }
+        if let folder, let data = try? Data(contentsOf: folder.appendingPathComponent("\(project.uuidString)/desk-engine.json")),
+           let trader = try? JSONDecoder().decode(DeskTrader.self, from: data), trader.schemaVersion == DeskTrader.schema,
+           trader.startedAt == state.setup.startedAt {
+            traders[project] = trader
+            return trader
+        }
+        guard state.history.count <= 1 else {
+            throw Refusal(String(localized: "The desk’s account couldn’t be read, so it stays as it was. Stop it to start a new one."))
+        }
+        return nil
+    }
+
+    func save(_ trader: DeskTrader, for project: UUID) throws(Refusal) {
+        if let folder {
+            do {
+                try JSONEncoder().encode(trader).write(to: folder.appendingPathComponent("\(project.uuidString)/desk-engine.json"), options: .atomic)
+            } catch {
+                throw Refusal(String(localized: "The desk couldn't be saved on this Mac, so nothing changed."))
+            }
+        }
+        traders[project] = trader
+    }
+
+    // MARK: Earlier runs
+
+    /// Runs that ended when you started over, newest first.
+    func pastRuns(of project: UUID) -> [DeskPastRun] {
+        past[project] ?? []
+    }
+
+    private func keep(_ state: DeskState, of project: UUID) {
+        // Nothing to compare before its first hour.
+        guard state.history.count > 1 else { return }
+        let runs = [DeskPastRun(state)] + pastRuns(of: project)
+        past[project] = runs
+        if let folder {
+            try? DeskState.encoder.encode(runs).write(to: folder.appendingPathComponent("\(project.uuidString)/past-runs.json"), options: .atomic)
+        }
+    }
+
     func remove(_ project: UUID) {
         states[project] = nil
+        traders[project] = nil
+        past[project] = nil
         if let folder { try? FileManager.default.removeItem(at: folder.appendingPathComponent(project.uuidString)) }
     }
 
@@ -70,10 +130,12 @@ final class DeskStore {
         switch proposal {
         case let .start(plan):
             guard canRun else { throw Refusal(String(localized: "This Mux Bot can't run a trading desk yet, so nothing was started.")) }
-            if let existing = try state(of: project), existing.status != .stopped {
+            let before = try state(of: project)
+            if let before, before.status != .stopped {
                 throw Refusal(String(localized: "The desk is already set up, so nothing was started."))
             }
             try save(.fresh(plan, now: now), for: project)
+            if let before { keep(before, of: project) }
             return String(localized: "The simulated desk is on. You can stop it at any time.")
         case let .resume(pause):
             guard var state = try state(of: project), state.status == .paused, state.pause == pause else { throw Self.movedOn }
@@ -88,6 +150,7 @@ final class DeskStore {
             } else {
                 // A pause outlives the change: only Resume ends it.
                 let (status, pause) = (state.status, state.pause)
+                keep(state, of: project)
                 state = .fresh(to, now: now)
                 (state.status, state.pause) = (status, pause)
             }
@@ -132,6 +195,29 @@ final class DeskStore {
 
     private static func wholeSecond(_ date: Date) -> Date {
         Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+    }
+}
+
+/// A run that ended, to compare strategies by.
+struct DeskPastRun: Codable, Equatable, Sendable, Identifiable {
+    var settings: String
+    var startedAt: Date
+    var endedAt: Date
+    var changePercent: Double
+    var bitcoinChangePercent: Double?
+    var largestFallPercent: Double
+    var trades: Int
+
+    var id: Date { startedAt }
+
+    init(_ state: DeskState) {
+        settings = state.setup.settings
+        startedAt = state.setup.startedAt
+        endedAt = state.updatedAt
+        changePercent = state.changePercent
+        bitcoinChangePercent = state.bitcoinChangePercent
+        largestFallPercent = state.account.largestFallPercent
+        trades = state.trades.count
     }
 }
 

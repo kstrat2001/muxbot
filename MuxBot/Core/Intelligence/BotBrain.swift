@@ -1336,6 +1336,8 @@ final class BotBrain {
             guard let bot = chat.botId.flatMap(store.bot(id:)) else { return }
             do throws(DeskStore.Refusal) {
                 note = try DeskStore.shared.approve(proposal, for: bot.projectKey)
+                let project = bot.projectKey
+                Task { await DeskRunner.shared.check(project) }
             } catch {
                 note = error.sentence
             }

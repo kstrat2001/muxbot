@@ -13,10 +13,16 @@ struct DeskDashboard: View {
     var bots: [Bot] = []
     /// The bot the chat is with, outlined in the team.
     var talkingTo: UUID?
+    /// What went wrong at the last check, in one sentence.
+    var problem: String?
+    var controls: [DeskControl] = []
+    var pastRuns: [DeskPastRun] = []
     var openBot: (Bot) -> Void = { _ in }
     /// A new strategy you want: a card to approve, or tried on the sample.
     var change: (DeskPlan) -> Void = { _ in }
+    var control: (DeskControl) -> Void = { _ in }
 
+    @State private var confirmsStop = false
     @State private var width: CGFloat = 0
     @State private var section = Section.account
     @State private var showingStrategy = false
@@ -39,7 +45,7 @@ struct DeskDashboard: View {
     var body: some View {
         Group {
             if showingStrategy {
-                DeskStrategyView(plan: state.setup.plan, isSample: isSample, isWide: width >= Self.wideWidth, bots: bots, change: change) {
+                DeskStrategyView(plan: state.setup.plan, isSample: isSample, isWide: width >= Self.wideWidth, bots: bots, pastRuns: pastRuns, change: change) {
                     showingStrategy = false
                 }
             } else if width >= Self.wideWidth {
@@ -129,11 +135,30 @@ struct DeskDashboard: View {
     }
 
     @ViewBuilder private var strategyButton: some View {
-        if state.status != .stopped {
+        HStack(spacing: Spacing.sm) {
             Button("Strategy: \(state.setup.plan.appetite?.title ?? String(localized: "Custom"))", systemImage: "slider.horizontal.3") { showingStrategy = true }
                 .buttonStyle(.bordered)
                 .fixedSize()
                 .help("How much risk the desk takes, and what its bots are told")
+            ForEach(controls) { item in
+                if item == .start {
+                    Button(item.title, systemImage: item.systemImage) { control(item) }
+                        .buttonStyle(.borderedProminent).tint(Color.brandGreen)
+                        .fixedSize()
+                        .help("Trades stay simulated. A card asks you first.")
+                } else {
+                    Button(item.title, systemImage: item.systemImage) { if item == .stop { confirmsStop = true } else { control(item) } }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.bordered)
+                        .help(item.title)
+                }
+            }
+        }
+        .confirmationDialog("Stop the simulated desk?", isPresented: $confirmsStop) {
+            Button("Stop", role: .destructive) { control(.stop) }
+            Button("Keep running", role: .cancel) {}
+        } message: {
+            Text("Its results stay here. You can start a new one with the same or another strategy.")
         }
     }
 
@@ -149,6 +174,12 @@ struct DeskDashboard: View {
                         .padding(.horizontal, Spacing.sm).padding(.vertical, 2)
                         .background(Color.brandBlue.opacity(0.18), in: Capsule())
                         .help("Made-up figures. This isn’t a real desk.")
+                } else {
+                    Text("Real prices")
+                        .font(AppFont.caption(.semibold))
+                        .padding(.horizontal, Spacing.sm).padding(.vertical, 2)
+                        .background(Color.brandGreen.opacity(0.18), in: Capsule())
+                        .help("Hourly prices from Hyperliquid. Every trade is simulated.")
                 }
                 Spacer(minLength: 0)
                 if isWide { strategyButton }
@@ -158,6 +189,7 @@ struct DeskDashboard: View {
             if let sentence = DeskWords.statusSentence(state) {
                 Text(sentence).font(AppFont.body())
             }
+            if let problem { Text(problem).font(AppFont.footnote()).foregroundStyle(Color.secondaryText) }
         }
     }
 

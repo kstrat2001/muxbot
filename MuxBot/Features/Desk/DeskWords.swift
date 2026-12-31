@@ -56,6 +56,7 @@ enum DeskWords {
             return nil
         case .paused:
             guard let pause = state.pause else { return "New buys are paused." }
+            if pause.reason == limitReached { return limitReached + " " + String(localized: "What it holds stays until it can be sold at its gain. Stop it to start a new one.") }
             return "New buys are paused. \(who(pause)) paused them: \(pause.reason) Resuming needs your Approve."
         case .stopped:
             return "The desk is stopped. Nothing is bought or sold."

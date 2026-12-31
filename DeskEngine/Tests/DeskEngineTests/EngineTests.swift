@@ -57,6 +57,16 @@ struct EngineTests {
         #expect(close(desk.engine.account.holdings["A"]!.paid, 1_000))
     }
 
+    @Test func newSettingsKeepTheAccount() throws {
+        var desk = try Desk(plain())
+        try desk.buyFirst()
+        let account = desk.engine.account
+        try desk.engine.change(to: plain { $0.firstBuyShare = 0.5 })
+        #expect(desk.engine.account == account)
+        #expect(desk.engine.settings.firstBuyShare == 0.5)
+        #expect(throws: Engine.Problem.self, "the bar length can't change") { try desk.engine.change(to: plain { $0.barMinutes = 60 }) }
+    }
+
     @Test func nothingIsBoughtBeforeThereAreEnoughPrices() throws {
         var desk = try Desk(plain())
         try desk.add(flat(100))

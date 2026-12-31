@@ -1,0 +1,99 @@
+import DeskEngine
+import Foundation
+import Observation
+
+/// Keeps the started desks trading, in simulation, while the app is open:
+/// each finished hour's prices go through the desk's own trading code. After
+/// a sleep or a quit it runs the hours it missed, with the same result.
+@MainActor @Observable
+final class DeskRunner {
+    static let shared = DeskRunner(store: .shared, prices: isAvailable ? HyperliquidPrices() : nil)
+
+    /// Real prices only in a Debug build for the Mac that asks for them
+    /// (MUXBOT_DESK_REAL_PRICES in Config/Local.xcconfig). Off for everyone
+    /// else until a price source an app may show to other people is settled.
+    static let isAvailable: Bool = {
+        #if DEBUG && os(macOS)
+        return !TestIsolation.isTesting && (Bundle.main.object(forInfoDictionaryKey: "MuxBotDeskRealPrices") as? String) == "YES"
+        #else
+        return false
+        #endif
+    }()
+
+    /// What went wrong at a project's last check, as one sentence.
+    private(set) var problems: [UUID: String] = [:]
+
+    @ObservationIgnored private let store: DeskStore
+    @ObservationIgnored private let prices: (any DeskPriceSource)?
+    @ObservationIgnored private var busy: Set<UUID> = []
+    @ObservationIgnored private var retryAt: [UUID: Date] = [:]
+    @ObservationIgnored private var loop: Task<Void, Never>?
+
+    init(store: DeskStore, prices: (any DeskPriceSource)?) {
+        self.store = store
+        self.prices = prices
+    }
+
+    /// Once per launch. A look each minute costs nothing until an hour ends.
+    func start() {
+        guard prices != nil, loop == nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                for project in self.store.startedProjects { await self.check(project) }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    func check(_ project: UUID, now: Date = .now) async {
+        guard let prices, !busy.contains(project), now >= retryAt[project] ?? .distantPast,
+              case let .success(state)? = store[project], state.status != .stopped else { return }
+        busy.insert(project)
+        defer { busy.remove(project) }
+        do {
+            let trader = try store.trader(for: project) ?? DeskTrader(state.setup)
+            // An hour is whole a minute after it ends.
+            let to = DeskTrader.hourStart(now.addingTimeInterval(-60))
+            let from = trader.nextBar
+            var bars: [String: [Int: DeskBar]] = [:], funding: [String: [Int: Double]] = [:]
+            if from < to {
+                (bars, funding) = try await Self.fetch(Set(state.setup.coins + [DeskTrader.bitcoin]), from: from, to: to, prices)
+                guard bars[DeskTrader.bitcoin]?[to - DeskTrader.hour] != nil else { throw URLError(.resourceUnavailable) }
+            }
+            // You may have stopped, paused or started over meanwhile.
+            guard case let .success(current)? = store[project], current.status != .stopped,
+                  current.setup.startedAt == trader.startedAt else { return }
+            var (next, after) = (current, trader)
+            try after.run(bars, funding: funding, state: &next)
+            if next != current { try store.save(next, for: project) }
+            if after != trader { try store.save(after, for: project) }
+            problems[project] = nil
+        } catch let refusal as DeskStore.Refusal {
+            problems[project] = refusal.sentence
+        } catch is Engine.Problem {
+            problems[project] = String(localized: "The desk couldn’t trade by this setup, so nothing was bought or sold.")
+        } catch {
+            retryAt[project] = now.addingTimeInterval(240)
+            problems[project] = String(localized: "The latest prices couldn’t be loaded. The desk keeps trying and catches up.")
+        }
+    }
+
+    nonisolated private static func fetch(_ coins: Set<String>, from: Int, to: Int, _ prices: any DeskPriceSource) async throws
+        -> ([String: [Int: DeskBar]], [String: [Int: Double]]) {
+        try await withThrowingTaskGroup(of: (String, [Int: DeskBar], [Int: Double]).self) { group in
+            for coin in coins {
+                group.addTask {
+                    let bars = try await prices.bars(coin, from: from, to: to)
+                    return (coin, bars, try await prices.funding(coin, from: from, to: to))
+                }
+            }
+            var bars: [String: [Int: DeskBar]] = [:], funding: [String: [Int: Double]] = [:]
+            for try await (coin, its, rates) in group {
+                bars[coin] = its
+                funding[coin] = rates
+            }
+            return (bars, funding)
+        }
+    }
+}

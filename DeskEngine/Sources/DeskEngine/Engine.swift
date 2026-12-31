@@ -39,7 +39,7 @@ public struct Engine: Codable, Equatable, Sendable {
         case time(Int)
     }
 
-    public let settings: Settings
+    public private(set) var settings: Settings
     public private(set) var account: Account
     public private(set) var state = State.running
     /// No new buys while paused; everything else goes on.
@@ -100,6 +100,16 @@ public struct Engine: Codable, Equatable, Sendable {
     }
 
     public mutating func resume() { isPaused = false }
+
+    /// Trades by other settings from the next bar's close on; the account,
+    /// what's held and the averages carry on. The bar length can't change.
+    public mutating func change(to new: Settings) throws(Problem) {
+        guard new != settings else { return }
+        var problems = new.problems
+        if new.barMinutes != settings.barMinutes { problems.append("barMinutes") }
+        guard problems.isEmpty else { throw .settings(problems) }
+        settings = new
+    }
 
     /// Runs one bar for every coin that has one, and returns its trades.
     /// `funding` is each coin's rate due at `time`.
