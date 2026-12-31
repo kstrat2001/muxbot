@@ -72,7 +72,7 @@ struct DeskDashboard: View {
                 DeskChart(state: state).frame(minWidth: 300)
                 heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
-            .frame(minHeight: 200, idealHeight: 230, maxHeight: 420)
+            .frame(minHeight: 200, idealHeight: 230, maxHeight: 620)
             DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
             notice
         }
@@ -165,8 +165,12 @@ struct DeskDashboard: View {
     private func header(isWide: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.sm) {
-                StatusBadge(kind: DeskWords.kind(state))
-                Text(DeskWords.title(state)).font(AppFont.headline())
+                if isSample {
+                    Text("Example desk").font(AppFont.headline())
+                } else {
+                    StatusBadge(kind: DeskWords.kind(state))
+                    Text(DeskWords.title(state)).font(AppFont.headline())
+                }
                 SimulatedTag()
                 if isSample {
                     Text("Sample data")

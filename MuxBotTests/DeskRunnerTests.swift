@@ -98,6 +98,15 @@ struct DeskRunnerTests {
         #expect(runner.problems[project] != nil)
     }
 
+    @Test func figuresShowNoNeedlessDigits() {
+        #expect(DeskWords.size(117.2178) == "117")
+        #expect(DeskWords.size(0.15) == "0.15")
+        #expect(DeskWords.size(727_696.4) == "727,696")
+        #expect(DeskWords.price(60.3758) == "$60.38")
+        #expect(DeskWords.price(0.0482) == "$0.0482")
+        #expect(DeskWords.price(51_260) == "$51,260")
+    }
+
     @Test func realPricesAreOffUnlessABuildAsks() {
         #expect(!DeskRunner.isAvailable)
         #expect(DeskControl.offered(.sample(), isSample: true, canRun: false).isEmpty)

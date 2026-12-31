@@ -140,19 +140,17 @@ struct BotSidebar: View {
         }
     }
 
-    /// Each bot, with its open quick look under it (after its team, for a project).
+    /// Each bot, with its open quick look right under it (a project's team comes after).
     private var rows: [Row] {
-        var rows: [Row] = [], after: [Row] = []
+        var rows: [Row] = []
         for entry in teamRows {
-            if !entry.isMember { rows += after; after = [] }
             rows.append(.bot(entry))
             guard openIds.contains(entry.bot.id) else { continue }
             let items = QuickLookItem.items(for: entry.bot)
-            let look: [Row] = !items.isEmpty ? items.map { .look($0, entry.bot, isMember: entry.isMember) }
-                : entry.teamSize > 0 ? [] : [.nothing(entry.bot, isMember: entry.isMember)]
-            if entry.teamSize > 0 { after = look } else { rows += look }
+            rows += items.map { .look($0, entry.bot, isMember: entry.isMember) }
+            if items.isEmpty, entry.teamSize == 0 { rows.append(.nothing(entry.bot, isMember: entry.isMember)) }
         }
-        return rows + after
+        return rows
     }
 
     private func open(_ item: QuickLookItem, of bot: Bot) {

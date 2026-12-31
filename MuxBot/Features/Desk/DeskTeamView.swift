@@ -299,7 +299,7 @@ struct DeskTradeRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(trade.side == .buy ? String(localized: "Bought") : String(localized: "Sold")) \(DeskWords.number(trade.size)) \(trade.coin) at \(DeskWords.price(trade.price))")
+                Text("\(trade.side == .buy ? String(localized: "Bought") : String(localized: "Sold")) \(DeskWords.size(trade.size)) \(trade.coin) at \(DeskWords.price(trade.price))")
                     .font(AppFont.footnote(.semibold))
                 Text(DeskWords.timeAgo(trade.at)).font(AppFont.caption()).foregroundStyle(Color.secondaryText)
             }
