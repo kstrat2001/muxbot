@@ -3,7 +3,7 @@ import Testing
 @testable import MuxBot
 
 /// A desk trading on made-up prices, from the same reply the price source gives.
-private struct WavyPrices: DeskPriceSource {
+struct WavyPrices: DeskPriceSource {
     var fails = false
 
     func bars(_ coin: String, from: Int, to: Int) async throws -> [Int: DeskBar] {

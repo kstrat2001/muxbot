@@ -58,7 +58,8 @@ struct DeskTrader: Codable, Equatable, Sendable {
 
     /// Runs finished bars in order, then takes up what changed in the setup.
     /// A pause counts from the bar it was made in.
-    mutating func run(_ bars: [String: [Int: Bar]], funding: [String: [Int: Double]], state: inout DeskState) throws(Engine.Problem) {
+    mutating func run(_ bars: [String: [Int: Bar]], funding: [String: [Int: Double]], news: DeskNewsBrief = .off,
+                      state: inout DeskState) throws(Engine.Problem) {
         let coins = Set(state.setup.coins)
         let times = Set(bars.values.flatMap(\.keys)).filter { $0 >= nextBar }.sorted()
         for time in times {
@@ -76,7 +77,7 @@ struct DeskTrader: Codable, Equatable, Sendable {
         }
         if !isLearning, state.pause == nil, engine.isPaused { engine.resume() }
         try engine.change(to: Self.settings(state.setup.plan))
-        if !isLearning { report(in: &state) }
+        if !isLearning { report(news, in: &state) }
     }
 
     /// One bar's trades and the account at its close. Bars run twice (the app
@@ -106,7 +107,7 @@ struct DeskTrader: Codable, Equatable, Sendable {
     }
 
     /// The account now, and what the bots can say from the figures alone.
-    private func report(in state: inout DeskState) {
+    private func report(_ news: DeskNewsBrief, in state: inout DeskState) {
         state.account.value = engine.value
         state.account.highestValue = engine.highestValue
         state.positions = engine.account.holdings.sorted { $0.key < $1.key }.map { coin, holding in
@@ -117,12 +118,12 @@ struct DeskTrader: Codable, Equatable, Sendable {
             state.status = .paused
             state.pause = .init(by: DeskRole.lead.name, reason: DeskWords.limitReached, at: state.updatedAt)
         }
-        state.lastCheck = check(state)
+        state.lastCheck = check(state, news)
     }
 
-    /// Worked out from the figures, never by a model: the bots don't read
-    /// the news for a running desk yet, and say so.
-    private func check(_ state: DeskState) -> DeskState.Check {
+    /// Worked out from the figures and the newest official headline, never by
+    /// a model. The news is only told: no trade depends on it.
+    private func check(_ state: DeskState, _ news: DeskNewsBrief) -> DeskState.Check {
         let share = state.maxHeld > 0 ? DeskWords.share(state.held / state.maxHeld * 100) : DeskWords.share(0)
         let holding = switch state.positions.count {
         case 0: String(localized: "Nothing held right now.")
@@ -134,11 +135,14 @@ struct DeskTrader: Codable, Equatable, Sendable {
             : String(localized: "New buys are paused.")
         return .init(at: state.updatedAt, notes: [
             .init(bot: DeskRole.market.name, said: holding, sources: []),
-            .init(bot: DeskRole.research.name, said: String(localized: "Doesn’t read the news yet."), sources: []),
+            .init(bot: DeskRole.research.name, said: news.said, sources: news.sources),
             .init(bot: DeskRole.risk.name, said: room, sources: []),
             .init(bot: DeskRole.reviewer.name, said: String(localized: "Doesn’t write reviews yet."), sources: []),
         ], messages: [
             .init(from: DeskRole.market.name, to: DeskRole.risk.name, said: holding),
+        ] + (news.sources.isEmpty ? [] : [
+            .init(from: DeskRole.research.name, to: DeskRole.risk.name, said: news.said),
+        ]) + [
             .init(from: DeskRole.risk.name, to: DeskRole.lead.name, said: room),
         ])
     }

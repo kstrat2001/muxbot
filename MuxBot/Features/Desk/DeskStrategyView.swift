@@ -171,7 +171,7 @@ struct DeskStrategyView: View {
             Text("The app’s own code enforces the limits. A bot can pause new buys, never raise a limit, trade or resume.")
                 .font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
             if !isSample {
-                Text("On real prices the bots don’t read the news or pause buys yet. The trading rules and limits do apply.")
+                Text("On real prices the Research Analyst reads official news, but it doesn’t change what the desk buys, and the bots don’t pause buys yet. The trading rules and limits do apply.")
                     .font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
             }
             if !pastRuns.isEmpty { earlierRuns.padding(.top, Spacing.lg) }
