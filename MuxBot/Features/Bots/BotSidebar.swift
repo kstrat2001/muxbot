@@ -12,8 +12,8 @@ struct BotSidebar: View {
     /// a hidden one comes back while something waits on you.
     @Query(sort: \Bot.createdAt) private var allBots: [Bot]
     @State private var showHidden = false
-    /// Projects whose team is open in the list, remembered on this device.
-    @AppStorage("openTeams") private var openTeams = ""
+    /// Bots whose quick look is open, remembered on this device.
+    @AppStorage("openQuickLooks") private var openLooks = ""
     private var bots: [Bot] { allBots.filter(BotStore.isListed) }
     private var archived: [Bot] { allBots.filter(\.isArchived) }
     /// Hidden and not back up top for something waiting on you.
@@ -41,20 +41,18 @@ struct BotSidebar: View {
                 .botContextMenu(nil)   // ⌘1 (Go menu) opens it from the keyboard
             }
             Section {
-                ForEach(teamRows, id: \.bot.id) { entry in
-                    let bot = entry.bot
-                    Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id) || (entry.folded > 0 && foldedUnread(bot)),
-                             state: NeedsYou.shownState(bot), line: Desk.line(for: bot),
-                             team: entry.teamSize == 0 ? nil : TeamFold(name: bot.name, folded: entry.folded, isOpen: openTeamIds.contains(bot.id)) { toggleTeam(bot) })
-                        .padding(.leading, entry.isMember ? Spacing.lg : 0)
-                        #if os(macOS)
-                        .modifier(SidebarInfoButton(bot: bot))   // inside the row, so the tag stays outermost
-                        #endif
-                        .tag(SidebarItem.bot(bot.id))
-                        .id(bot.id)
-                        .help(Self.waitingText(bot) ?? bot.name)
-                        .accessibilityValue(Self.waitingText(bot) ?? "")
-                        .botContextMenu(bot)
+                ForEach(rows) { row in
+                    switch row {
+                    case let .bot(entry): botRow(entry)
+                    case let .look(item, bot, isMember):
+                        Button { open(item, of: bot) } label: { QuickLookRow(item: item) }
+                            .buttonStyle(.plain)
+                            .padding(.leading, isMember ? Spacing.lg * 2 : Spacing.lg)
+                    case let .nothing(bot, isMember):
+                        Text("Nothing yet. Ask \(bot.name) to start something.")
+                            .font(AppFont.caption()).foregroundStyle(Color.secondaryText)
+                            .padding(.leading, isMember ? Spacing.lg * 2 : Spacing.lg)
+                    }
                 }
                 // One way in: projects first, a bot with no project last.
                 Button { router.showStartProject = true } label: {
@@ -128,25 +126,77 @@ struct BotSidebar: View {
         }
     }
 
+    private enum Row: Identifiable {
+        case bot(SidebarLayout.TeamRow<Bot>)
+        case look(QuickLookItem, Bot, isMember: Bool)
+        case nothing(Bot, isMember: Bool)
+
+        var id: String {
+            switch self {
+            case let .bot(entry): entry.bot.id.uuidString
+            case let .look(item, bot, _): "\(bot.id) \(item.id)"
+            case let .nothing(bot, _): "\(bot.id) nothing"
+            }
+        }
+    }
+
+    /// Each bot, with its open quick look under it (after its team, for a project).
+    private var rows: [Row] {
+        var rows: [Row] = [], after: [Row] = []
+        for entry in teamRows {
+            if !entry.isMember { rows += after; after = [] }
+            rows.append(.bot(entry))
+            guard openIds.contains(entry.bot.id) else { continue }
+            let items = QuickLookItem.items(for: entry.bot)
+            let look: [Row] = !items.isEmpty ? items.map { .look($0, entry.bot, isMember: entry.isMember) }
+                : entry.teamSize > 0 ? [] : [.nothing(entry.bot, isMember: entry.isMember)]
+            if entry.teamSize > 0 { after = look } else { rows += look }
+        }
+        return rows + after
+    }
+
+    private func open(_ item: QuickLookItem, of bot: Bot) {
+        switch item.target {
+        case .desk: router.sidebar = .bot(bot.id); router.showDesk = true
+        case let .run(id): if let run = bot.runs?.first(where: { $0.id == id }) { router.open(run) }
+        }
+    }
+
+    private func botRow(_ entry: SidebarLayout.TeamRow<Bot>) -> some View {
+        let bot = entry.bot
+        return Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id) || (entry.folded > 0 && foldedUnread(bot)),
+                        state: NeedsYou.shownState(bot), line: Desk.line(for: bot),
+                        arrow: QuickLookArrow(name: bot.name, folded: entry.folded, isOpen: openIds.contains(bot.id)) { toggleLook(bot) })
+            .padding(.leading, entry.isMember ? Spacing.lg : 0)
+            #if os(macOS)
+            .modifier(SidebarInfoButton(bot: bot))   // inside the row, so the tag stays outermost
+            #endif
+            .tag(SidebarItem.bot(bot.id))
+            .id(bot.id)
+            .help(Self.waitingText(bot) ?? bot.name)
+            .accessibilityValue(Self.waitingText(bot) ?? "")
+            .botContextMenu(bot)
+    }
+
     private var teamRows: [SidebarLayout.TeamRow<Bot>] {
         SidebarLayout.folding(SidebarLayout.teamOrder(bots, id: \.id, projectId: \.projectId),
-                              id: \.id, projectId: \.projectId, open: openTeamIds) { bot in
+                              id: \.id, projectId: \.projectId, open: openIds) { bot in
             router.sidebar == .bot(bot.id) || NeedsYou.shownState(bot) == .needsYou
         }
     }
 
-    private var openTeamIds: Set<UUID> { Set(openTeams.split(separator: ",").compactMap { UUID(uuidString: String($0)) }) }
+    private var openIds: Set<UUID> { Set(openLooks.split(separator: ",").compactMap { UUID(uuidString: String($0)) }) }
 
     /// Folding a team while you're chatting with one of it goes back to the
     /// project's own chat, so the list is one row again.
-    private func toggleTeam(_ project: Bot) {
-        var open = openTeamIds
+    private func toggleLook(_ project: Bot) {
+        var open = openIds
         if open.remove(project.id) == nil {
             open.insert(project.id)
         } else if case let .bot(id)? = router.sidebar, bots.contains(where: { $0.id == id && $0.projectId == project.id }) {
             router.sidebar = .bot(project.id)
         }
-        openTeams = open.map(\.uuidString).sorted().joined(separator: ",")
+        openLooks = open.map(\.uuidString).sorted().joined(separator: ",")
     }
 
     /// A folded team's news shows on its project's row.
@@ -174,7 +224,7 @@ struct BotSidebar: View {
     #endif
 
     static func row(name: String, look: BotLook, id: UUID?, unread: Bool, state: BotState?, line: String? = nil,
-                    team: TeamFold? = nil) -> some View {
+                    arrow: QuickLookArrow? = nil) -> some View {
         HStack(spacing: Spacing.sm) {
             BotAvatarView(look: look, mood: state.map(AvatarMood.init) ?? .idle, size: Self.avatarSize, blinkId: id)
             VStack(alignment: .leading, spacing: 1) {
@@ -190,7 +240,7 @@ struct BotSidebar: View {
             if let state, state != .ready {
                 StatusBadge(kind: state.kind)
             }
-            if let team { team }
+            if let arrow { arrow }
         }
         .padding(.vertical, Self.rowPadding)
     }
@@ -254,30 +304,6 @@ struct BotSidebar: View {
         if waiting.count > 1 { return "\(waiting.count) things waiting for you" }
         if runs.contains(where: { $0.phase == .running }) { return "Running" }
         return nil
-    }
-}
-
-/// "+4" and an arrow on a project's row: opens and folds its team.
-struct TeamFold: View {
-    let name: String
-    let folded: Int
-    let isOpen: Bool
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: Spacing.xs) {
-                if folded > 0 { Text("+\(folded)").font(AppFont.caption(.semibold)).monospacedDigit() }
-                Image(systemName: "chevron.right")
-                    .font(AppFont.caption(.semibold))
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .padding(.vertical, Spacing.xs)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .help(isOpen ? "Hide the team" : "Show the team")
-        .accessibilityLabel(isOpen ? "Hide \(name)’s team" : "Show \(name)’s team")
     }
 }
 
