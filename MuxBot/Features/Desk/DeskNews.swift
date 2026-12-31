@@ -246,6 +246,8 @@ struct DeskNewsView: View {
                     }
                     .toggleStyle(.switch)
                 }
+                Text(credit).font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Divider()
                 ForEach(news.headlines.prefix(12)) { headline in
                     Link(destination: headline.link) {
@@ -261,8 +263,6 @@ struct DeskNewsView: View {
                     .buttonStyle(.plain)
                     Divider()
                 }
-                Text(footnote).font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(Spacing.lg)
         }
@@ -271,8 +271,8 @@ struct DeskNewsView: View {
         .task(id: DeskNewsSource.allCases.map(news.isOn)) { await news.refresh() }
     }
 
-    private var footnote: String {
-        let credit = String(localized: "From the publishers’ own public feeds. They have no connection to this app. News doesn’t change what the desk buys or sells.")
-        return isSample ? String(localized: "These headlines are real; the example desk’s own news is made up.") + " " + credit : credit
+    private var credit: String {
+        let source = String(localized: "From the publishers’ own public feeds. They have no connection to this app. News doesn’t change what the desk buys or sells.")
+        return isSample ? String(localized: "These headlines are real; the example desk’s own news is made up.") + " " + source : source
     }
 }
