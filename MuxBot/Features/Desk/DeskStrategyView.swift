@@ -8,17 +8,19 @@ struct DeskStrategyView: View {
     var isSample = false
     var isWide = true
     var bots: [Bot] = []
+    var pastRuns: [DeskPastRun] = []
     var change: (DeskPlan) -> Void = { _ in }
     var close: () -> Void = {}
 
     @State private var draft: DeskPlan
 
-    init(plan: DeskPlan, isSample: Bool = false, isWide: Bool = true, bots: [Bot] = [],
+    init(plan: DeskPlan, isSample: Bool = false, isWide: Bool = true, bots: [Bot] = [], pastRuns: [DeskPastRun] = [],
          change: @escaping (DeskPlan) -> Void = { _ in }, close: @escaping () -> Void = {}) {
         self.plan = plan
         self.isSample = isSample
         self.isWide = isWide
         self.bots = bots
+        self.pastRuns = pastRuns
         self.change = change
         self.close = close
         _draft = State(initialValue: plan)
@@ -167,6 +169,35 @@ struct DeskStrategyView: View {
                 .accessibilityElement(children: .combine)
             }
             Text("The app’s own code enforces the limits. A bot can pause new buys, never raise a limit, trade or resume.")
+                .font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
+            if !isSample {
+                Text("On real prices the bots don’t read the news or pause buys yet. The trading rules and limits do apply.")
+                    .font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
+            }
+            if !pastRuns.isEmpty { earlierRuns.padding(.top, Spacing.lg) }
+        }
+    }
+
+    /// What each strategy you tried did, beside holding Bitcoin.
+    private var earlierRuns: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            heading("Earlier runs")
+            ForEach(pastRuns) { run in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(run.settings).font(AppFont.footnote(.semibold))
+                        Text("\(run.startedAt.formatted(date: .abbreviated, time: .omitted)) to \(run.endedAt.formatted(date: .abbreviated, time: .omitted))")
+                            .font(AppFont.caption()).foregroundStyle(Color.secondaryText)
+                        Spacer(minLength: 0)
+                        Text(DeskWords.signedPercent(run.changePercent)).font(AppFont.footnote(.semibold)).monospacedDigit()
+                            .foregroundStyle(DeskWords.tone(run.changePercent).color)
+                    }
+                    Text("Largest fall \(DeskWords.percent(run.largestFallPercent, signed: false)), \(run.trades) trades, Bitcoin \(run.bitcoinChangePercent.map(DeskWords.signedPercent) ?? "–")")
+                        .font(AppFont.caption()).foregroundStyle(Color.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text("Simulated, over different days. A few days say little about a strategy.")
                 .font(AppFont.footnote()).foregroundStyle(Color.secondaryText)
         }
     }

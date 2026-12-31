@@ -9,3 +9,8 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 // MUXBOT_CLOUD_SYNC = YES
 // MUXBOT_ENTITLEMENTS_MAC = MuxBot-iCloud-macOS.entitlements
 // MUXBOT_ENTITLEMENTS_IOS = MuxBot-iCloud-iOS.entitlements
+
+// Optional, for your own Mac only: the trading desk runs on real prices, with
+// simulated trades (Debug builds). The prices are the provider's: check its
+// terms before showing them to anyone else.
+// MUXBOT_DESK_REAL_PRICES = YES

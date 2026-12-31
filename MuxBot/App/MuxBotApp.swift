@@ -82,6 +82,7 @@ struct MuxBotApp: App {
                     if github.token != nil { await github.loadUser() }
                     brain.runs.adoptLegacyRuns(store: BotStore(context: container.mainContext))
                     brain.runs.resumeFollowing(store: BotStore(context: container.mainContext))
+                    DeskRunner.shared.start()
                     #if os(macOS)
                     appDelegate.runs = brain.runs
                     #endif

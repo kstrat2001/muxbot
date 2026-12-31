@@ -3,6 +3,7 @@
 // and set your own DEVELOPMENT_TEAM, or set it in Xcode.
 // Defaults; Local.xcconfig may override them.
 MUXBOT_CLOUD_SYNC = NO
+MUXBOT_DESK_REAL_PRICES = NO
 // The app keeps tokens in the data protection keychain, under its own access
 // group (keychain-access-groups), which needs a signing team. A build with no
 // team (CI, a fork that signs to run locally) gets the same entitlements

@@ -56,6 +56,7 @@ enum DeskWords {
             return nil
         case .paused:
             guard let pause = state.pause else { return "New buys are paused." }
+            if pause.reason == limitReached { return limitReached + " " + String(localized: "What it holds stays until it can be sold at its gain. Stop it to start a new one.") }
             return "New buys are paused. \(who(pause)) paused them: \(pause.reason) Resuming needs your Approve."
         case .stopped:
             return "The desk is stopped. Nothing is bought or sold."
@@ -84,11 +85,18 @@ enum DeskWords {
     }
 
     static func price(_ value: Double) -> String {
-        value.formatted(.currency(code: "USD").precision(.significantDigits(2...(value < 1 ? 4 : 6))))
+        value < 1
+            ? value.formatted(.currency(code: "USD").precision(.significantDigits(2...4)))
+            : value.formatted(.currency(code: "USD").precision(.fractionLength(value < 1_000 ? 2 : 0)))
     }
 
     static func number(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...4)))
+    }
+
+    /// How much of a coin: enough digits to tell sizes apart, no more.
+    static func size(_ value: Double) -> String {
+        value.formatted(.number.precision(.significantDigits(1...(value < 1_000 ? 3 : max(3, Int(log10(value)) + 1)))))
     }
 
     static func percent(_ value: Double, signed: Bool = true) -> String {

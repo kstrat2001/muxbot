@@ -13,10 +13,16 @@ struct DeskDashboard: View {
     var bots: [Bot] = []
     /// The bot the chat is with, outlined in the team.
     var talkingTo: UUID?
+    /// What went wrong at the last check, in one sentence.
+    var problem: String?
+    var controls: [DeskControl] = []
+    var pastRuns: [DeskPastRun] = []
     var openBot: (Bot) -> Void = { _ in }
     /// A new strategy you want: a card to approve, or tried on the sample.
     var change: (DeskPlan) -> Void = { _ in }
+    var control: (DeskControl) -> Void = { _ in }
 
+    @State private var confirmsStop = false
     @State private var width: CGFloat = 0
     @State private var section = Section.account
     @State private var showingStrategy = false
@@ -39,14 +45,11 @@ struct DeskDashboard: View {
     var body: some View {
         Group {
             if showingStrategy {
-                DeskStrategyView(plan: state.setup.plan, isSample: isSample, isWide: width >= Self.wideWidth, bots: bots, change: change) {
+                DeskStrategyView(plan: state.setup.plan, isSample: isSample, isWide: width >= Self.wideWidth, bots: bots, pastRuns: pastRuns, change: change) {
                     showingStrategy = false
                 }
             } else if width >= Self.wideWidth {
-                // A tall window lists the latest trades under the team,
-                // as many as fit; a shorter one keeps them beside the chart.
                 ViewThatFits(in: .vertical) {
-                    ForEach([14, 11, 8, 6, 4], id: \.self) { tall(trades: $0) }
                     wide
                     ScrollView { wide }
                 }
@@ -58,6 +61,7 @@ struct DeskDashboard: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
+    /// The chart and the trades beside it take a tall window's extra room.
     private var wide: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
             header(isWide: true)
@@ -66,24 +70,8 @@ struct DeskDashboard: View {
                 DeskChart(state: state).frame(minWidth: 300)
                 heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
-            .frame(minHeight: 200, idealHeight: 230, maxHeight: 420)
+            .frame(minHeight: 200, idealHeight: 230, maxHeight: 720)
             DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
-            notice
-        }
-        .padding(Spacing.lg)
-    }
-
-    private func tall(trades: Int) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
-            header(isWide: true)
-            DeskFigures(state: state, columns: 4)
-            HStack(alignment: .top, spacing: Spacing.xl) {
-                DeskChart(state: state).frame(minWidth: 300)
-                DeskHeld(state: state).frame(width: max(240, min(330, width * 0.36)))
-            }
-            .frame(minHeight: 260, idealHeight: 300, maxHeight: 340)
-            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, openBot: openBot)
-            DeskLatestTrades(state: state, count: trades)
             notice
         }
         .padding(Spacing.lg)
@@ -92,7 +80,7 @@ struct DeskDashboard: View {
     /// What's held, and as many of the latest trades as fit under it.
     private var heldAndLatest: some View {
         ViewThatFits(in: .vertical) {
-            ForEach([4, 3, 2, 1], id: \.self) { count in
+            ForEach([14, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1], id: \.self) { count in
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     DeskHeld(state: state)
                     DeskLatestTrades(state: state, count: count)
@@ -129,19 +117,42 @@ struct DeskDashboard: View {
     }
 
     @ViewBuilder private var strategyButton: some View {
-        if state.status != .stopped {
+        HStack(spacing: Spacing.sm) {
             Button("Strategy: \(state.setup.plan.appetite?.title ?? String(localized: "Custom"))", systemImage: "slider.horizontal.3") { showingStrategy = true }
                 .buttonStyle(.bordered)
                 .fixedSize()
                 .help("How much risk the desk takes, and what its bots are told")
+            ForEach(controls) { item in
+                if item == .start {
+                    Button(item.title, systemImage: item.systemImage) { control(item) }
+                        .buttonStyle(.borderedProminent).tint(Color.brandGreen)
+                        .fixedSize()
+                        .help("Trades stay simulated. A card asks you first.")
+                } else {
+                    Button(item.title, systemImage: item.systemImage) { if item == .stop { confirmsStop = true } else { control(item) } }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.bordered)
+                        .help(item.title)
+                }
+            }
+        }
+        .confirmationDialog("Stop the simulated desk?", isPresented: $confirmsStop) {
+            Button("Stop", role: .destructive) { control(.stop) }
+            Button("Keep running", role: .cancel) {}
+        } message: {
+            Text("Its results stay here. You can start a new one with the same or another strategy.")
         }
     }
 
     private func header(isWide: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.sm) {
-                StatusBadge(kind: DeskWords.kind(state))
-                Text(DeskWords.title(state)).font(AppFont.headline())
+                if isSample {
+                    Text("Example desk").font(AppFont.headline())
+                } else {
+                    StatusBadge(kind: DeskWords.kind(state))
+                    Text(DeskWords.title(state)).font(AppFont.headline())
+                }
                 SimulatedTag()
                 if isSample {
                     Text("Sample data")
@@ -149,6 +160,12 @@ struct DeskDashboard: View {
                         .padding(.horizontal, Spacing.sm).padding(.vertical, 2)
                         .background(Color.brandBlue.opacity(0.18), in: Capsule())
                         .help("Made-up figures. This isn’t a real desk.")
+                } else {
+                    Text("Real prices")
+                        .font(AppFont.caption(.semibold))
+                        .padding(.horizontal, Spacing.sm).padding(.vertical, 2)
+                        .background(Color.brandGreen.opacity(0.18), in: Capsule())
+                        .help("Hourly prices from Hyperliquid. Every trade is simulated.")
                 }
                 Spacer(minLength: 0)
                 if isWide { strategyButton }
@@ -158,6 +175,7 @@ struct DeskDashboard: View {
             if let sentence = DeskWords.statusSentence(state) {
                 Text(sentence).font(AppFont.body())
             }
+            if let problem { Text(problem).font(AppFont.footnote()).foregroundStyle(Color.secondaryText) }
         }
     }
 
