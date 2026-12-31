@@ -136,6 +136,23 @@ struct BotStore {
         return add(name: Self.example.name, instructions: Self.example.instructions, systemImage: Self.example.systemImage)
     }
 
+    #if DEBUG
+    /// A trading desk with its team, showing sample figures: a way to look
+    /// at its screens before the use case ships.
+    @discardableResult
+    func addSampleDesk() -> Bot {
+        if let existing = allBots().first(where: { Desk.isDesk($0) && !$0.isTeamMember && !$0.isArchived }) { return existing }
+        let desk = add(name: DeskRole.lead.name, instructions: "You lead a simulated trading desk. You never trade; fixed rules do.")
+        desk.useCaseId = Desk.useCaseId
+        desk.look = DeskRole.lead.look
+        for role in DeskRole.allCases where role != .lead {
+            addMember(name: role.name, instructions: role.idle, to: desk).look = role.look
+        }
+        save()
+        return desk
+    }
+    #endif
+
     /// Earlier builds kept a darkmux work folder as a folder resource
     /// (`~/.darkmux/worktrees/<name>`): it becomes the bot's workspace name
     /// on this machine, and the folder resource goes.

@@ -41,7 +41,7 @@ struct BotSidebar: View {
             Section {
                 ForEach(SidebarLayout.teamOrder(bots, id: \.id, projectId: \.projectId), id: \.bot.id) { entry in
                     let bot = entry.bot
-                    Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id), state: NeedsYou.shownState(bot))
+                    Self.row(name: bot.name, look: bot.look, id: bot.id, unread: unread(bot.id), state: NeedsYou.shownState(bot), line: Desk.line(for: bot))
                         .padding(.leading, entry.isMember ? Spacing.lg : 0)
                         #if os(macOS)
                         .modifier(SidebarInfoButton(bot: bot))   // inside the row, so the tag stays outermost
@@ -68,6 +68,7 @@ struct BotSidebar: View {
             } header: {
                 Text("Bots")
             }
+            latestOnTheDesk
             if !hidden.isEmpty {
                 // Hidden bots open in place, at the bottom of the list, and
                 // keep working; one waiting on you is back up top meanwhile.
@@ -124,6 +125,19 @@ struct BotSidebar: View {
         }
     }
 
+    /// What the trading desk just did; a tap opens the desk.
+    @ViewBuilder private var latestOnTheDesk: some View {
+        if let desk = bots.first(where: { Desk.isDesk($0) && !$0.isTeamMember }),
+           case let .state(state, isSample) = Desk.shown(for: desk), !state.trades.isEmpty {
+            Section(isSample ? "Latest on the desk (sample)" : "Latest on the desk") {
+                ForEach(DeskEvent.latest(state)) { event in
+                    Button { router.sidebar = .bot(desk.id); router.showDesk = true } label: { DeskEventRow(event: event) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
     private func unread(_ botId: UUID?) -> Bool {
         let selected: Bool = switch router.sidebar {
         case .lead?: botId == nil
@@ -143,10 +157,13 @@ struct BotSidebar: View {
     static let rowPadding: CGFloat = 0
     #endif
 
-    static func row(name: String, look: BotLook, id: UUID?, unread: Bool, state: BotState?) -> some View {
+    static func row(name: String, look: BotLook, id: UUID?, unread: Bool, state: BotState?, line: String? = nil) -> some View {
         HStack(spacing: Spacing.sm) {
             BotAvatarView(look: look, mood: state.map(AvatarMood.init) ?? .idle, size: Self.avatarSize, blinkId: id)
-            Text(name).lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).lineLimit(1)
+                if let line { Text(line).font(AppFont.caption()).foregroundStyle(Color.secondaryText).lineLimit(1) }
+            }
             Spacer(minLength: 0)
             // macOS: the (i) sits before the badges, side by side, never on top.
             if let id { SidebarInfoGlyph(botId: id, name: name) }

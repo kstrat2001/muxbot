@@ -37,6 +37,9 @@ final class DeskStore {
         return DeskStore(folder: support.appendingPathComponent("MuxBot/desks"), canRun: false)
     }()
 
+    /// Strategy changes tried on a project's sample figures: in memory only.
+    var samplePlans: [UUID: DeskPlan] = [:]
+
     /// nil when this project has no desk here.
     subscript(project: UUID) -> Result<DeskState, DeskState.ReadError>? { states[project] }
 
@@ -138,6 +141,7 @@ extension DeskState {
         DeskState(schemaVersion: schema, updatedAt: now, status: .running, pause: nil,
                   setup: Setup(plan, startedAt: now),
                   account: Account(value: plan.startingBalance, highestValue: plan.startingBalance, largestFallPercent: 0, largestFallAt: nil),
-                  positions: [], bitcoinChangePercent: nil, lastCheck: nil, trades: [])
+                  positions: [], bitcoinChangePercent: nil, lastCheck: nil, trades: [],
+                  history: [Point(at: now, value: plan.startingBalance, bitcoin: plan.startingBalance)])
     }
 }

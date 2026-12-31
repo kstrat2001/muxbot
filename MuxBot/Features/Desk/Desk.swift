@@ -16,43 +16,39 @@ enum Desk {
         case unreadable(DeskState.ReadError)
     }
 
+    /// The sample figures, with a strategy you tried on them.
+    static func sample(_ plan: DeskPlan?) -> DeskState {
+        var state = DeskState.sample()
+        if let plan { state.setup = .init(plan, startedAt: state.setup.startedAt) }
+        return state
+    }
+
     /// What the status screen shows for this bot: its project's desk on this
     /// Mac, or sample figures (said so on screen) when it has none.
     @MainActor static func shown(for bot: Bot, in store: DeskStore = .shared) -> Shown {
         switch store[bot.projectKey] {
         case let .success(state)?: .state(state, isSample: false)
         case let .failure(error)?: .unreadable(error)
-        case nil: .state(.sample(), isSample: true)
+        case nil: .state(sample(store.samplePlans[bot.projectKey]), isSample: true)
         }
     }
 }
 
-/// The shelf's Desk button: the desk's status in a sheet.
-struct DeskButton: View {
+/// What the desk's screen shows for a bot: its figures, or why they can't be read.
+struct DeskScreen: View {
     let bot: Bot
-    @State private var showing = false
+    @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        Button("Desk", systemImage: "chart.line.uptrend.xyaxis") { showing = true }
-            .buttonStyle(.bordered)
-            .help("The trading desk's status (simulated)")
-            .sheet(isPresented: $showing) {
-                NavigationStack {
-                    status
-                        .navigationTitle(bot.name)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { showing = false } }
-                        }
-                }
-                #if os(macOS)
-                .frame(minWidth: 520, minHeight: 560)
-                #endif
-            }
-    }
-
-    @ViewBuilder private var status: some View {
         switch Desk.shown(for: bot) {
-        case let .state(state, isSample): DeskStatusView(state: state, isSample: isSample)
+        case let .state(state, isSample):
+            DeskDashboard(state: state, isSample: isSample, bots: BotStore(context: context).team(of: bot)) { member in
+                router.showDeskSheet = false
+                router.navigate(to: .bot(member.id))
+            } change: { plan in
+                change(to: plan, from: state, isSample: isSample)
+            }
         case let .unreadable(error):
             VStack(alignment: .leading, spacing: Spacing.md) {
                 Text(error.sentence).font(AppFont.body())
@@ -60,5 +56,46 @@ struct DeskButton: View {
             }
             .padding(Spacing.lg)
         }
+    }
+
+    /// A real desk's change waits on a card in its thread; the sample's is
+    /// tried at once, since nothing runs by it.
+    private func change(to plan: DeskPlan, from state: DeskState, isSample: Bool) {
+        if isSample {
+            DeskStore.shared.samplePlans[bot.projectKey] = plan
+        } else {
+            let store = BotStore(context: context)
+            store.proposeAction(.desk(.change(from: state.setup.plan, to: plan)), in: .bot(bot.projectKey))
+            router.showDeskSheet = false
+        }
+    }
+}
+
+/// The shelf's Desk button. On the Mac it shows or hides the desk beside
+/// the chat; on iPhone and iPad it opens the desk on its own screen.
+struct DeskButton: View {
+    let bot: Bot
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        @Bindable var router = router
+        #if os(macOS)
+        Toggle("Desk", systemImage: "chart.line.uptrend.xyaxis", isOn: $router.showDesk)
+            .toggleStyle(.button)
+            .help(router.showDesk ? "Hide the trading desk" : "Show the trading desk (simulated)")
+        #else
+        Button("Desk", systemImage: "chart.line.uptrend.xyaxis") { router.showDeskSheet = true }
+            .buttonStyle(.bordered)
+            .sheet(isPresented: $router.showDeskSheet) {
+                NavigationStack {
+                    DeskScreen(bot: bot)
+                        .navigationTitle(bot.name)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { router.showDeskSheet = false } }
+                        }
+                }
+            }
+        #endif
     }
 }

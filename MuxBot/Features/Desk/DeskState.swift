@@ -33,6 +33,7 @@ struct DeskState: Codable, Equatable, Sendable {
         /// New buys stop when the account is this many percent below its highest value.
         var lossLimitPercent: Double
         var checkEveryHours: Double
+        var strategy: DeskStrategy
         var startedAt: Date
     }
 
@@ -70,6 +71,24 @@ struct DeskState: Codable, Equatable, Sendable {
     struct Check: Codable, Equatable, Sendable {
         var at: Date
         var notes: [Note]
+        /// What the bots told each other, in order, as the team view shows it.
+        var messages: [Message]
+    }
+
+    struct Message: Codable, Equatable, Sendable {
+        /// Bot names; the project's own bot is `DeskRole.lead.name`.
+        var from: String
+        var to: String
+        var said: String
+    }
+
+    /// The account at one check, and holding Bitcoin instead since the start.
+    struct Point: Codable, Equatable, Sendable, Identifiable {
+        var at: Date
+        var value: Double
+        var bitcoin: Double
+
+        var id: Date { at }
     }
 
     struct Trade: Codable, Equatable, Sendable, Identifiable {
@@ -94,6 +113,8 @@ struct DeskState: Codable, Equatable, Sendable {
     var bitcoinChangePercent: Double?
     var lastCheck: Check?
     var trades: [Trade]
+    /// Oldest first.
+    var history: [Point]
 
     static let schema = 1
 }
@@ -162,13 +183,16 @@ extension DeskState {
     /// The keys each object may have, by its path ("setup", "positions[]").
     private static let allowedKeys: [String: Set<String>] = [
         "": ["schema_version", "updated_at", "status", "pause", "setup", "account", "positions",
-             "bitcoin_change_percent", "last_check", "trades"],
+             "bitcoin_change_percent", "last_check", "trades", "history"],
         "pause": ["by", "reason", "at"],
         "setup": ["engine_version", "settings", "coins", "starting_balance", "max_held_multiple",
-                  "loss_limit_percent", "check_every_hours", "started_at"],
+                  "loss_limit_percent", "check_every_hours", "strategy", "started_at"],
+        "setup.strategy": ["max_per_coin_percent", "first_buy_dip_percent", "ask_move_percent", "unclear_news", "note"],
         "account": ["value", "highest_value", "largest_fall_percent", "largest_fall_at"],
         "positions[]": ["coin", "size", "average_price", "price"],
-        "last_check": ["at", "notes"],
+        "last_check": ["at", "notes", "messages"],
+        "last_check.messages[]": ["from", "to", "said"],
+        "history[]": ["at", "value", "bitcoin"],
         "last_check.notes[]": ["bot", "said", "sources"],
         "trades[]": ["at", "coin", "side", "size", "price"],
     ]
@@ -227,39 +251,4 @@ extension DeskState {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return encoder
     }()
-}
-
-// MARK: - Sample
-
-extension DeskState {
-    /// Made-up figures for building the screen before the desk runs. Shown
-    /// only with a "Sample data" banner, never as a desk's real state.
-    static func sample(now: Date = .now) -> DeskState {
-        let start = now.addingTimeInterval(-21 * 86_400)
-        return DeskState(
-            schemaVersion: schema,
-            updatedAt: now.addingTimeInterval(-40 * 60),
-            status: .running,
-            pause: nil,
-            setup: Setup(engineVersion: "1", settings: "Sample settings",
-                         coins: ["BTC", "ETH", "SOL", "XRP", "DOGE"], startingBalance: 100_000,
-                         maxHeldMultiple: 1.5, lossLimitPercent: 25, checkEveryHours: 4, startedAt: start),
-            account: Account(value: 103_180, highestValue: 104_900, largestFallPercent: 6.4, largestFallAt: now.addingTimeInterval(-9 * 86_400)),
-            positions: [
-                Position(coin: "ETH", size: 9.2, averagePrice: 3_410, price: 3_352),
-                Position(coin: "SOL", size: 140, averagePrice: 188.5, price: 194.2),
-                Position(coin: "DOGE", size: 61_000, averagePrice: 0.302, price: 0.287),
-            ],
-            bitcoinChangePercent: -2.1,
-            lastCheck: Check(at: now.addingTimeInterval(-40 * 60), notes: [
-                Note(bot: "Market Analyst", said: "Prices moved within their usual range. The desk holds three coins, about a third of what it may.", sources: []),
-                Note(bot: "Research Analyst", said: "No news about the held coins that the pause rules name.", sources: [URL(string: "https://example.com/news")!]),
-                Note(bot: "Risk Watch", said: "Keep going: no pause rule applies.", sources: []),
-            ]),
-            trades: [
-                Trade(at: now.addingTimeInterval(-3 * 3600), coin: "ETH", side: .buy, size: 1.1, price: 3_361),
-                Trade(at: now.addingTimeInterval(-7 * 3600), coin: "SOL", side: .sell, size: 25, price: 196.8),
-                Trade(at: now.addingTimeInterval(-11 * 3600), coin: "DOGE", side: .buy, size: 12_000, price: 0.291),
-            ])
-    }
 }
