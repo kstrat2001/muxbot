@@ -63,7 +63,10 @@ final class DeskNews {
     typealias Load = @Sendable (DeskNewsSource) async throws -> [DeskHeadline]
 
     /// Tests never reach the network.
-    static let shared = DeskNews(load: TestIsolation.isTesting ? { _ in throw URLError(.notConnectedToInternet) } : { try await DeskNews.fetch($0) })
+    static let shared = DeskNews { source in
+        guard !TestIsolation.isTesting else { throw URLError(.notConnectedToInternet) }
+        return try await fetch(source)
+    }
 
     /// The feeds change a few times a day at most.
     private static let every: TimeInterval = 30 * 60
