@@ -170,8 +170,14 @@ enum DeskMessage {
             "As of \(time(state.updatedAt)). The desk is \(state.status == .paused ? "paused: no new buys" : state.status == .stopped ? "stopped" : "running").",
             "Account: \(DeskWords.money(state.account.value)), \(DeskWords.percent(state.changePercent)) since it started \(time(state.setup.startedAt)) with \(DeskWords.money(state.setup.startingBalance)), after costs.",
             "Largest fall so far: \(DeskWords.percent(state.account.largestFallPercent, signed: false)). New buys stop for good at \(DeskWords.money(state.lossLimitValue)), \(DeskWords.percent(state.percentToLossLimit, signed: false)) below now.",
-            "In coins: \(DeskWords.money(state.held)) of the \(DeskWords.money(state.maxHeld)) allowed. At most \(DeskWords.share(state.setup.strategy.maxPerCoinPercent)) of the account in one coin.",
+            "All coins together: \(DeskWords.money(state.held)). The limit for all coins together is \(DeskWords.money(state.maxHeld)).",
         ]
+        let perCoin = "The limit for any one coin is \(DeskWords.share(state.setup.strategy.maxPerCoinPercent)) of the account."
+        if let largest = state.positions.max(by: { $0.held < $1.held }), state.account.value > 0 {
+            lines.append("Largest single coin: \(largest.coin), \(DeskWords.share(largest.held / state.account.value * 100)) of the account. \(perCoin)")
+        } else {
+            lines.append(perCoin)
+        }
         if let bitcoin = state.bitcoinChangePercent { lines.append("Holding Bitcoin over the same time: \(DeskWords.percent(bitcoin)).") }
         lines += state.positions.map {
             let share = state.account.value > 0 ? $0.held / state.account.value * 100 : 0

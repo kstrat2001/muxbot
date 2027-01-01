@@ -137,6 +137,16 @@ struct DeskAdvisorTests {
         #expect(chat.contains("Owner: Hi\nYou: Hello\nOwner: Why ETH?"))
     }
 
+    /// Market Analyst once held the total in coins against the one-coin limit.
+    @Test func eachLimitSitsBesideItsOwnFigure() throws {
+        var state = DeskState.sample()
+        state.account.value = 1_000
+        state.positions = [.init(coin: "ETH", size: 1, averagePrice: 200, price: 200), .init(coin: "SOL", size: 1, averagePrice: 150, price: 150)]
+        let figures = DeskMessage.figures(state)
+        #expect(figures.contains("All coins together: \(DeskWords.money(350)). The limit for all coins together is "))
+        #expect(figures.contains("Largest single coin: ETH, \(DeskWords.share(20)) of the account. The limit for any one coin is "))
+    }
+
     @Test func theReviewerIsToldWhatTheResultRestsOn() {
         var state = DeskState.sample()
         let at = state.updatedAt
