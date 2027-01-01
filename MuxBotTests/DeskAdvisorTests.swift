@@ -137,6 +137,16 @@ struct DeskAdvisorTests {
         #expect(chat.contains("Owner: Hi\nYou: Hello\nOwner: Why ETH?"))
     }
 
+    @Test func theReviewerIsToldWhatTheResultRestsOn() {
+        var state = DeskState.sample()
+        let at = state.updatedAt
+        state.trades = [.init(at: at, coin: "SOL", side: .sell, size: 10, price: 60), .init(at: at.addingTimeInterval(-60), coin: "SOL", side: .buy, size: 10, price: 50),
+                        .init(at: at.addingTimeInterval(-90), coin: "ETH", side: .buy, size: 1, price: 1_000)]
+        state.positions = [.init(coin: "ETH", size: 1, averagePrice: 1_000, price: 1_025)]
+        #expect(DeskMessage.byCoin(state).contains("SOL +$100, ETH +$25. Total +$125.\nSOL alone is 80% of the total."))
+        #expect(DeskMessage.review(state, calls: []).contains("SOL alone is 80%"))
+    }
+
     @Test func movesAreOverTheLastDay() {
         func bar(_ open: Double, _ close: Double) -> DeskBar { DeskBar(open: open, high: max(open, close), low: min(open, close), close: close, volume: 1) }
         let to = 1_800_000_000

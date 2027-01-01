@@ -82,7 +82,7 @@ enum DeskMessage {
     private static let rules = """
         No real money is used: every trade is simulated, and fixed rules in the app place them. \
         You only advise. You can't trade, pause, resume or change a setting.
-        Use only the figures and text below. Write plain sentences without Markdown. \
+        Use only the figures and text below. They are already worked out: don't recalculate them. Write plain sentences without Markdown. \
         Say "gain" or "loss", never "profit", and never call anything safe or certain. Don't predict prices.
         """
 
@@ -123,9 +123,11 @@ enum DeskMessage {
         \(rules)
 
         Your job: \(DeskBrief.text(for: .reviewer, plan: state.setup.plan))
-        Write today's note on the trade record in at most three sentences and 60 words: what the trades did, whether the desk stayed inside its limits, and how much of the result rests on one trade or coin. Say so if there are too few trades to judge.
+        Write today's note on the trade record in at most three sentences and 60 words: what the trades did, whether the desk stayed inside its limits, and how much of the result rests on one coin. Say so if there are too few trades to judge.
 
         \(figures(state))
+
+        \(byCoin(state))
 
         \(trades(state))
 
@@ -180,6 +182,22 @@ enum DeskMessage {
             lines.append("Price change over the last day: " + moves.sorted { $0.key < $1.key }.map { "\($0.key) \(DeskWords.percent($0.value))" }.joined(separator: ", ") + ".")
         }
         return "<figures>\n" + lines.joined(separator: "\n") + "\n</figures>"
+    }
+
+    /// Each coin's simulated result and how much of the total rests on the
+    /// largest, so the model never has to add up the trades.
+    static func byCoin(_ state: DeskState) -> String {
+        let results = state.tradeResults
+        var gains: [String: Double] = [:]
+        // A sale's gain is already on the buys it sold.
+        for trade in state.trades where trade.side == .buy { gains[trade.coin, default: 0] += results[trade.id]?.gain ?? 0 }
+        let sorted = gains.sorted { ($1.value, $0.key) < ($0.value, $1.key) }
+        let total = gains.values.reduce(0, +)
+        var lines = [sorted.map { "\($0.key) \(DeskWords.signedMoney($0.value))" }.joined(separator: ", ") + ". Total \(DeskWords.signedMoney(total))."]
+        if let best = sorted.first, total > 0, best.value > 0 {
+            lines.append("\(best.key) alone is \((best.value / total).formatted(.percent.precision(.fractionLength(0)))) of the total.")
+        }
+        return "<result_by_coin gains=\"before costs\">\n" + lines.joined(separator: "\n") + "\n</result_by_coin>"
     }
 
     private static func trades(_ state: DeskState) -> String {

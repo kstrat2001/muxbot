@@ -98,7 +98,7 @@ enum DeskBrief {
         let owner = note.isEmpty ? "" : " The owner adds: “\(note)”"
         switch role {
         case .market:
-            return "Say how close the desk is to its limits: \(DeskWords.share(plan.maxHeldMultiple * 100)) of the account in all, \(DeskWords.share(strategy.maxPerCoinPercent)) in one coin."
+            return "Watch the prices, and how close the desk is to its limits: \(DeskWords.share(plan.maxHeldMultiple * 100)) of the account in all, \(DeskWords.share(strategy.maxPerCoinPercent)) in one coin."
         case .research:
             return "Read the news on \(plan.coins.joined(separator: ", ")), and answer Risk Watch’s questions with sources.\(owner)"
         case .risk:
