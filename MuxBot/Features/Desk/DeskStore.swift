@@ -29,6 +29,9 @@ final class DeskStore {
             if let runs = try? Data(contentsOf: url.appendingPathComponent("past-runs.json")) {
                 past[id] = try? DeskState.decoder.decode([DeskPastRun].self, from: runs)
             }
+            if let said = try? Data(contentsOf: url.appendingPathComponent(Self.adviceFile)) {
+                advice[id] = try? DeskState.decoder.decode(DeskAdvice.self, from: said)
+            }
             guard let data = try? Data(contentsOf: file) else { states[id] = .failure(.notJSON); continue }
             do throws(DeskState.ReadError) { states[id] = .success(try DeskState.read(data)) } catch { states[id] = .failure(error) }
         }
@@ -42,6 +45,8 @@ final class DeskStore {
 
     @ObservationIgnored private var traders: [UUID: DeskTrader] = [:]
     private var past: [UUID: [DeskPastRun]] = [:]
+    private var advice: [UUID: DeskAdvice] = [:]
+    private static let adviceFile = "desk-advice.json"
 
     /// Strategy changes tried on a project's sample figures: in memory only.
     var samplePlans: [UUID: DeskPlan] = [:]
@@ -97,6 +102,18 @@ final class DeskStore {
         traders[project] = trader
     }
 
+    // MARK: What its bots said
+
+    /// Words, not figures: one that can't be read or saved costs nothing.
+    func advice(for project: UUID) -> DeskAdvice? { advice[project] }
+
+    func save(_ new: DeskAdvice, for project: UUID) {
+        advice[project] = new
+        if let folder {
+            try? DeskState.encoder.encode(new).write(to: folder.appendingPathComponent("\(project.uuidString)/\(Self.adviceFile)"), options: .atomic)
+        }
+    }
+
     // MARK: Earlier runs
 
     /// Runs that ended when you started over, newest first.
@@ -118,6 +135,7 @@ final class DeskStore {
         states[project] = nil
         traders[project] = nil
         past[project] = nil
+        advice[project] = nil
         if let folder { try? FileManager.default.removeItem(at: folder.appendingPathComponent(project.uuidString)) }
     }
 

@@ -724,6 +724,28 @@ final class BotBrain {
             endThinking(context)
             if answered { return }
         }
+        // A trading desk's bots answer through darkmux, from the desk's own
+        // figures; with a project to change, a change is still crew work.
+        if let bot = context.botId.flatMap(store.bot(id:)), element == nil, explicit == nil || explicit == .ask,
+           let desk = Desk.desk(of: bot, in: store), case let .state(state, isSample) = Desk.shown(for: desk),
+           intent == nil || intent == .ask || (desk.workspaceName == nil && desk.repoSlugs.isEmpty) {
+            message.intentRaw = Intent.ask.rawValue
+            store.save()
+            beginThinking(context)
+            defer { endThinking(context) }
+            let talk = (conversation.messages ?? []).filter { $0.kind == .text && $0.id != message.id && ($0.role == .user || $0.role == .assistant) }
+                .sorted { $0.timestamp < $1.timestamp }.suffix(6).map { (you: $0.role == .user, text: String($0.content.prefix(500))) }
+            let brief = DeskMessage.chat(text, role: bot.isTeamMember ? DeskRole(name: bot.name) : .lead, name: bot.name, state: state,
+                                         isSample: isSample, news: DeskNews.shared.headlines,
+                                         advice: DeskStore.shared.advice(for: desk.projectKey), talk: talk)
+            do {
+                store.append(.assistant, DeskAdvice.plain(try await runs.advise(brief), limit: 1_500), to: conversation)
+            } catch {
+                store.append(.assistant, String(localized: "I can’t answer just now. \(DarkmuxPlain.sentence(error))"), to: conversation)
+            }
+            store.save()
+            return
+        }
         beginThinking(context)
         defer { endThinking(context) }
         fallbackNotes[context] = nil

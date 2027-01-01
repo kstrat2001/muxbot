@@ -137,6 +137,12 @@ struct BotStore {
     }
 
     #if DEBUG
+    /// A line in a desk bot's own thread; nothing when the team has no such bot.
+    func deskBotSays(_ text: String, role: DeskRole, project: UUID) {
+        guard let lead = bot(id: project), let member = team(of: lead).first(where: { $0.isTeamMember && $0.name == role.name }) else { return }
+        append(.assistant, text, to: conversation(for: .bot(member.id)))
+    }
+
     /// A trading desk with its team, showing sample figures: a way to look
     /// at its screens before the use case ships.
     @discardableResult

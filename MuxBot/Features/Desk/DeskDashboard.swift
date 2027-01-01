@@ -15,6 +15,8 @@ struct DeskDashboard: View {
     var talkingTo: UUID?
     /// What went wrong at the last check, in one sentence.
     var problem: String?
+    /// The bot at work on darkmux now.
+    var working: DeskRole?
     var controls: [DeskControl] = []
     var pastRuns: [DeskPastRun] = []
     var openBot: (Bot) -> Void = { _ in }
@@ -71,7 +73,7 @@ struct DeskDashboard: View {
                 heldAndLatest.frame(width: max(240, min(330, width * 0.36)))
             }
             .frame(minHeight: 200, idealHeight: 230, maxHeight: 720)
-            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, isSample: isSample, openBot: openBot)
+            DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, isSample: isSample, working: working, openBot: openBot)
                 .fixedSize(horizontal: false, vertical: true)   // spare height goes to the chart
             notice
         }
@@ -109,7 +111,7 @@ struct DeskDashboard: View {
                     DeskHeld(state: state)
                     DeskLatestTrades(state: state, count: 6)
                 case .team:
-                    DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, isCompact: true, isSample: isSample, openBot: openBot)
+                    DeskTeamView(state: state, bots: bots, talkingTo: talkingTo, isCompact: true, isSample: isSample, working: working, openBot: openBot)
                 }
                 notice
             }

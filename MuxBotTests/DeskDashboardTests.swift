@@ -130,9 +130,9 @@ struct DeskDashboardTests {
         new.strategy.note = "Watch for US rate decisions"
         let risk = DeskBrief.text(for: .risk, plan: new)
         #expect(risk.contains("more than 2.5% in a day"))
-        #expect(risk.contains("pause new buys and ask the owner"))
+        #expect(risk.contains("advise pausing new buys"))
         #expect(risk.contains("Watch for US rate decisions"))
-        #expect(risk.contains("can’t trade, resume or change a limit"))
+        #expect(risk.contains("can’t trade, pause, resume or change a limit"))
         #expect(DeskBrief.text(for: .research, plan: new).contains("Watch for US rate decisions"))
         #expect(DeskBrief.text(for: .market, plan: new) == DeskBrief.text(for: .market, plan: plan))
         #expect(plan.changes(to: new).map(\.title) == ["Ask about a coin that moves", "If news is unclear", "Your note to the team"])

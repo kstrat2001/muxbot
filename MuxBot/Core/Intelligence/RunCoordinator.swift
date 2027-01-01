@@ -1212,6 +1212,8 @@ final class RunCoordinator {
     /// Tests stand in for darkmux's work API here; nil uses the client.
     var workSubmitter: ((_ role: String, _ message: String, _ profile: String?, _ workspace: String, _ continues: String?) async throws -> (String, String?))?
     var workCanceller: ((String) async throws -> Void)?
+    /// Tests answer `advise` here; nil asks darkmux.
+    var advisorSource: ((String) async throws -> String)?
     /// Runs being followed now (each by exactly one loop).
     private var following: Set<UUID> = []
     /// Tests answer a run's status here.
