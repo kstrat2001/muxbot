@@ -17,13 +17,14 @@ Mux Bot isn't on the App Store. For now you build it from this repo with Xcode.
 - [darkmux](https://darkmux.com) 5.16 or later (`brew install kstrat2001/tap/darkmux`) and a model engine it can run: LM Studio, Flint, Tensorfold or another local server. darkmux's guide covers setting one up.
 - Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
-### 1. Start darkmux's app connection
+### 1. Set up darkmux and start its app connection
 
 ```bash
+darkmux init           # first time only: writes darkmux's config and picks a model
 darkmux client serve
 ```
 
-It listens on `127.0.0.1` only.
+`darkmux client serve` listens on `127.0.0.1` only. Leave it running in that Terminal window; if it stops, Mux Bot says darkmux isn't answering.
 
 ### 2. Build and run the app
 
@@ -33,11 +34,11 @@ xcodegen generate
 open MuxBot.xcodeproj
 ```
 
-Run the MuxBot scheme on "My Mac". iCloud sync is off unless you turn it on in `Local.xcconfig` (see the example file).
+Run the MuxBot scheme on "My Mac". iCloud sync is off unless you turn it on in `Local.xcconfig` (see the example file; it needs a paid Apple Developer account).
 
 ### 3. Pair
 
-Mux Bot asks darkmux to pair, and darkmux shows an Allow dialog on the Mac. Then ask Mux Bot, the octopus, to "check my setup", or start a project: a website, a book, or a repo you already have.
+Choose **Pair with darkmux**. darkmux shows an Allow dialog on the Mac: check that the code matches and click Allow. darkmux remembers a build signed by your team, so it won't ask again. Then ask Mux Bot, the octopus, to "check my setup", or start a project: a website, a book, or a repo you already have.
 
 ## License
 
