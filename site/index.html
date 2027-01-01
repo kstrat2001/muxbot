@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mux Bot: build your website with AI that runs on your Mac</title>
-<meta name="description" content="Mux Bot is a free, open-source app for Mac, iPhone and iPad. Start a website or a book from a template and keep improving it by chatting with your bots. The AI runs on your own Apple silicon Mac through darkmux.">
+<title>Mux Bot: your own AI bots, running on your Mac</title>
+<meta name="description" content="Mux Bot is a free, open-source app for Mac, iPhone and iPad: a crew of AI bots that run on your own Apple silicon Mac through darkmux. Chat with a bot about your website, your book or your code, and approve each change.">
 <meta property="og:title" content="Mux Bot">
-<meta property="og:description" content="Build your website with AI that runs on your Mac.">
+<meta property="og:description" content="Your own AI bots, running on your Mac.">
 <meta property="og:image" content="https://muxbot.darkmux.com/img/icon-512.png">
 <meta property="og:url" content="https://muxbot.darkmux.com/">
 <link rel="canonical" href="https://muxbot.darkmux.com/">
@@ -46,7 +46,7 @@ nav .wrap{display:flex;align-items:center;gap:22px;height:60px}
 .brand img{width:34px;height:34px;border-radius:9px}
 nav a.l{font-size:15px;text-decoration:none;color:var(--muted)}
 nav a.l:hover{color:var(--fg)}
-.pill{font:600 13px var(--body);padding:7px 12px;border-radius:99px;background:var(--ink);color:#fff;white-space:nowrap}
+.pill{font:600 13px var(--body);text-decoration:none;padding:7px 12px;border-radius:99px;background:var(--ink);color:#fff;white-space:nowrap}
 @media (max-width:720px){nav a.l{display:none}}
 
 /* hero */
@@ -56,7 +56,7 @@ nav a.l:hover{color:var(--fg)}
 .hero .lede{margin-top:22px;color:#3d4156}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px;align-items:center}
 .btn{display:inline-flex;align-items:center;gap:9px;font:600 16px var(--body);padding:13px 20px;border-radius:14px;text-decoration:none;border:2px solid var(--ink)}
-.btn.soon{background:var(--ink);color:#fff;cursor:default}
+.btn.solid{background:var(--ink);color:#fff}
 .btn.ghost{background:transparent}
 .btn.ghost:hover{background:#fff}
 .btn svg{width:18px;height:18px}
@@ -175,19 +175,19 @@ footer span:first-child{margin-right:auto}
   <a class="l" href="#features">Features</a>
   <a class="l" href="#templates">Templates</a>
   <a class="l" href="#darkmux">darkmux</a>
-  <span class="pill">Coming soon</span>
+  <a class="pill" href="https://github.com/kstrat2001/muxbot">Source code</a>
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap">
   <div>
-    <p class="eyebrow">For Mac, iPhone and iPad</p>
-    <h1 style="margin-top:14px">Build your website with AI that runs <em>on your Mac</em>.</h1>
-    <p class="lede">Pick a template, name a bot, and tell it what you want. Mux Bot's crew of robot animals builds your site or your book with local AI, and nothing changes until you tap Approve.</p>
+    <p class="eyebrow">Free and open source · Mac, iPhone and iPad</p>
+    <h1 style="margin-top:14px">Your own AI bots, running <em>on your Mac</em>.</h1>
+    <p class="lede">Tell a bot what you want in plain words. It shows you its plan, you tap Approve, and an AI model on your own Mac does the work. Give it a website, a book or code you already have. Don't like a change? Undo.</p>
     <div class="cta">
-      <span class="btn soon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.500 2.100-3.600-1.100-1.700-2.900-1.900-3.500-1.900-1.500-.2-2.900.9-3.700.9-.800 0-1.900-.9-3.200-.8-1.600 0-3.100 1-4 2.400-1.700 3-.4 7.300 1.200 9.700.8 1.200 1.800 2.500 3 2.400 1.200 0 1.700-.8 3.100-.8 1.500 0 1.900.8 3.200.8 1.300 0 2.200-1.200 3-2.400.9-1.400 1.300-2.700 1.300-2.800-.100 0-2.500-1-2.500-3.900zM14 5.400c.7-.8 1.100-1.900 1-3-1 0-2.100.6-2.800 1.400-.6.700-1.200 1.900-1 3 1.100.1 2.100-.6 2.800-1.400z"/></svg>Coming soon to the App Store</span>
-      <a class="btn ghost" href="https://github.com/kstrat2001/muxbot">View the source</a>
+      <a class="btn solid" href="https://github.com/kstrat2001/muxbot"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>Get the source code</a>
+      <a class="btn ghost" href="#bots">Meet the bots</a>
     </div>
-    <p class="fine">Free and open source, like <a href="https://darkmux.com">darkmux</a>, the engine underneath. For Apple silicon Macs.</p>
+    <p class="fine">No account to sign up for. Runs on Apple silicon Macs with <a href="https://darkmux.com">darkmux</a>, the free engine underneath.</p>
   </div>
   <div class="stage">
     <div class="side s1 float" data-a="1" data-c="#e0732d"></div>
@@ -212,7 +212,7 @@ footer span:first-child{margin-right:auto}
     <p class="lede">Every project gets its own bot with a name you choose. Each one wears a controller's headset and watches through glowing LED eyes. Mux Bot, the octopus, leads the crew with an arm in every job.</p>
   </div>
   <div class="roster" id="roster"></div>
-  <p class="hint">Fourteen animals, any color you like. Tap one to try a new look.</p>
+  <p class="hint">Fourteen animals in ten colors. Tap one to try a new look.</p>
   <div class="states">
     <div>
       <h3 style="font-size:26px">You can tell how it's going from across the room</h3>
@@ -225,20 +225,23 @@ footer span:first-child{margin-right:auto}
 <section id="features"><div class="wrap">
   <div class="head">
     <p class="eyebrow">What it does</p>
-    <h2>Say what you want. Approve it. See it live.</h2>
+    <h2>Ask in plain words. Tap Approve. Undo any change.</h2>
   </div>
   <div class="grid">
     <div class="feat wide">
       <h3>Local AI, on the Mac you already own</h3>
-      <p>The models that write your pages run on your own Apple silicon Mac through darkmux. The app is free, the engine is free, and there is no subscription and no meter running. Your project lives on your Mac.</p>
+      <p>Your bots' work runs on AI models on your own Apple silicon Mac, through darkmux. With Apple Intelligence on, bots understand your messages right on the device. The app and the engine are free, with no subscription. Your projects stay on your Mac unless you back them up to GitHub.</p>
     </div>
-    <div class="feat"><span data-a="5" data-c="#e3a12a" data-s="needs you"></span><h3>Only bots act, and only after Approve</h3><p>A bot tells you what it plans to do on a card. You approve it or cancel it. Everything else in the app is there to read.</p></div>
-    <div class="feat"><span data-a="2" data-c="#0e9f8e" data-s="running"></span><h3>Live preview beside the chat</h3><p>Your site runs next to the conversation and refreshes when a bot finishes, on the Mac's window or full screen on iPhone and iPad.</p></div>
+    <div class="feat"><span data-a="5" data-c="#e3a12a" data-s="needs you"></span><h3>Nothing changes until you say so</h3><p>A bot tells you what it plans to do on a card, and you approve it or cancel it. The only other changes are the words and pictures you put in yourself.</p></div>
+    <div class="feat"><span data-a="2" data-c="#0e9f8e" data-s="running"></span><h3>Live preview beside the chat</h3><p>Your site runs next to the conversation and refreshes when a bot finishes, right in the Mac app's window.</p></div>
     <div class="feat"><span data-a="4" data-c="#7b5fc7"></span><h3>Point, don't describe</h3><p>Click anything in the preview and choose Chat about this. Your bot knows exactly which heading, button or picture you mean.</p></div>
     <div class="feat"><span data-a="7" data-c="#c96b9b" data-s="done"></span><h3>One tap to undo</h3><p>Every finished run is saved as a checkpoint. If you don't like a change, Undo takes it back, or just reply to adjust it.</p></div>
     <div class="feat"><span data-a="3" data-c="#a0703f" data-s="thinking"></span><h3>Bots measure, they don't guess</h3><p>Tell a bot something looks cut off and it measures the page to find out. After a fix it measures again and tells you whether it worked.</p></div>
     <div class="feat"><span data-a="10" data-c="#2f6fb5"></span><h3>No Terminal, ever</h3><p>The app never asks you to type a command. When something needs setting up it says so in plain words and gives you a button or a guide.</p></div>
-    <div class="feat"><span data-a="9" data-c="#7c8494"></span><h3>Backed up to GitHub, if you want</h3><p>Mux Bot can keep each project in a private repo in your own account and open a pull request when you're ready. Or keep it all on your Mac.</p></div>
+    <div class="feat"><span data-a="9" data-c="#7c8494"></span><h3>On GitHub, if you want</h3><p>Keep each project in a private repo in your own account. When changes are ready, Review &amp; merge has the Reviewer check them and merges them for you. Or keep it all on your Mac.</p></div>
+    <div class="feat"><span data-a="8" data-c="#3f8f4f"></span><h3>Change the words yourself</h3><p>Select any text in the preview and choose Edit to type it just the way you want. It's saved like any other change, with Undo. On the Mac.</p></div>
+    <div class="feat"><span data-a="11" data-c="#5a9bd5"></span><h3>Your own pictures</h3><p>Add your photos and logo to a site, or click a picture on the page and replace it with one of yours. On the Mac.</p></div>
+    <div class="feat"><span data-a="12" data-c="#b5527a" data-s="thinking"></span><h3>The right model for the job</h3><p>Mux Bot uses a model that's running on your Mac and lists your choices by how they did in darkmux's public tests on Macs like yours. Change it for any run, or set your own order.</p></div>
   </div>
 </div></section>
 
@@ -251,7 +254,7 @@ footer span:first-child{margin-right:auto}
   <div class="themes" id="themes"></div>
   <div class="book">
     <div class="txt">
-      <p class="eyebrow">Also new</p>
+      <p class="eyebrow">Another template</p>
       <h2>Write a book</h2>
       <p>The book template turns a folder of chapters into a real paged book with a cover, facing pages and proper type. A desk view keeps count of your words and the notes page remembers your outline and style choices.</p>
       <p>Ask your bot to tighten a paragraph or redraft a chapter. Your earlier version is always kept.</p>
@@ -275,7 +278,7 @@ footer span:first-child{margin-right:auto}
       </div>
     </div>
     <div class="dmcards">
-      <div><b>New in darkmux 5.10</b><p>Works with Tensorfold and Flint as well as LM Studio, and starts their models for you when a run needs one.</p></div>
+      <div><b>New in recent darkmux releases</b><p>Runs your bots' work in macOS's own sandbox with nothing extra to install, works with LM Studio, Tensorfold, Flint and other local servers, and keeps what a run wrote even if it stops early.</p></div>
       <div><b>Free and open source, all of it</b><p>Mux Bot, darkmux and the templates are open for anyone to read, use and improve.</p></div>
       <div><b>Want the details?</b><p>darkmux.com is the home for the technical side: the command line, missions and the lab.</p></div>
     </div>
@@ -290,19 +293,19 @@ footer span:first-child{margin-right:auto}
   <div class="steps">
     <div class="step"><h3>Pick what to make</h3><p>Mux Bot asks "What do you want to get done?" Choose a website, a book, or a project you already have.</p></div>
     <div class="step"><h3>Answer a few questions</h3><p>Give it a name, say what it's for and how it should feel. A new bot shows up with its own look and a first plan.</p></div>
-    <div class="step"><h3>Approve, look, reply</h3><p>Tap Approve and watch the preview. Then keep talking: every message is a change you can see and undo.</p></div>
+    <div class="step"><h3>Approve, look, reply</h3><p>Tap Approve and watch the preview. Then keep talking: every message is a change you can see and undo. When you like it, Review &amp; merge.</p></div>
   </div>
   <div class="need">
     <h3>What you need</h3>
-    <p>An Apple silicon Mac with <a href="https://darkmux.com">darkmux</a> set up on it. Mux Bot checks your setup and walks you through anything that's missing. Runs start from the Mac app; your bots and conversations sync to iPhone and iPad through iCloud.</p>
+    <p>An Apple silicon Mac with <a href="https://darkmux.com">darkmux</a> set up on it. Mux Bot checks your setup and walks you through anything that's missing. Local models need a Mac with plenty of memory; on a smaller Mac, the setup check suggests a hosted model instead and tells you your messages and code would leave the Mac. Runs start from the Mac app. With iCloud sync on, your bots and conversations follow you to iPhone and iPad.</p>
   </div>
 </div></section>
 
 <section class="end"><div class="wrap">
   <div class="big-holder" data-a="0" data-c="#5b5bd6" data-s="done" data-big></div>
-  <h2>Mux Bot is almost ready</h2>
-  <p class="lede">The app is in its final testing before the App Store. It is MIT licensed, so you can read the code and build it yourself today.</p>
-  <a class="btn ghost" href="https://github.com/kstrat2001/muxbot">Mux Bot on GitHub</a>
+  <h2>Meet your first bot</h2>
+  <p class="lede">Mux Bot is free and open source under the MIT license. Get the code on GitHub, and the octopus checks your setup and helps you start your first project.</p>
+  <a class="btn solid" href="https://github.com/kstrat2001/muxbot">Get the source code</a>
 </div></section>
 
 <footer><div class="wrap">
@@ -360,7 +363,7 @@ function animal(c,state,shape,led){
     case"running":cls="bob";face=`<g class="scan">`+plate(38)+plate(62)+`<rect x="31" y="${ey-2}" width="14" height="4" rx="2" fill="${LED}"/><rect x="55" y="${ey-2}" width="14" height="4" rx="2" fill="${LED}"/></g>`+smile;break;
     case"needs you":face=`<g class="pulse">${eye(38,0,0,6)+eye(62,0,0,6)}</g>`+(my<200?`<ellipse cx="50" cy="${my+1}" rx="3.5" ry="4" fill="${K}"/>`:"");badge=`<circle cx="84" cy="16" r="10" fill="var(--need)"/><rect x="82.5" y="9.5" width="3" height="9" rx="1.5" fill="#fff"/><circle cx="84" cy="22" r="1.7" fill="#fff"/>`;break;
     case"done":face=plate(38)+plate(62)+`<path d="M32 ${ey+3} q6 -9 12 0 M56 ${ey+3} q6 -9 12 0" fill="none" stroke="${LED}" stroke-width="3.2" stroke-linecap="round"/>`+(my<200?`<path d="M42 ${my-1} q8 9 16 0 Z" fill="${K}"/>`:"")+`<circle cx="28" cy="${ey+11}" r="4" fill="#ff8fa0" opacity=".6"/><circle cx="72" cy="${ey+11}" r="4" fill="#ff8fa0" opacity=".6"/>`;break;
-    default:face=`<g class="blink">${eye(38)+eye(62)}</g>`+smile;
+    default:{const d=3+Math.random()*4;face=`<g class="blink" style="animation-duration:${d.toFixed(2)}s;animation-delay:-${(Math.random()*d).toFixed(2)}s">${eye(38)+eye(62)}</g>`+smile;}
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="${cls}">${head}${extra}${face}</g>${badge}</svg>`;
 }
