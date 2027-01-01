@@ -38,8 +38,8 @@ enum DeskRole: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .market: String(localized: "Reads prices at each check.")
         case .research: String(localized: "Reads the news at each check.")
-        case .risk: String(localized: "Can pause buys. Can’t trade.")
-        case .reviewer: String(localized: "Reviews the trades each week.")
+        case .risk: String(localized: "Advises at each check. Can’t trade or pause.")
+        case .reviewer: String(localized: "Reviews the trades each day.")
         case .lead: String(localized: "Talks to you.")
         }
     }

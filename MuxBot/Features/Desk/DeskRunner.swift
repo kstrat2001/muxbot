@@ -23,6 +23,9 @@ final class DeskRunner {
     /// What went wrong at a project's last check, as one sentence.
     private(set) var problems: [UUID: String] = [:]
 
+    /// The bots at work after each check, as darkmux runs.
+    var advisor: DeskAdvisor?
+
     @ObservationIgnored private let store: DeskStore
     @ObservationIgnored private let prices: (any DeskPriceSource)?
     @ObservationIgnored private let news: DeskNews?
@@ -42,7 +45,11 @@ final class DeskRunner {
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                for project in self.store.startedProjects { await self.check(project) }
+                for project in self.store.startedProjects {
+                    await self.check(project)
+                    // Never waited for: the next check goes ahead without them.
+                    Task { await self.advise(project) }
+                }
                 try? await Task.sleep(for: .seconds(60))
             }
         }
@@ -79,6 +86,22 @@ final class DeskRunner {
         } catch {
             retryAt[project] = now.addingTimeInterval(240)
             problems[project] = String(localized: "The latest prices couldn’t be loaded. The desk keeps trying and catches up.")
+        }
+    }
+
+    /// Puts the bots to work on a check they haven't read.
+    func advise(_ project: UUID, now: Date = .now) async {
+        guard let advisor, advisor.isDue(project, now: now), case let .success(state)? = store[project], let prices else { return }
+        let to = DeskTrader.hourStart(state.updatedAt)
+        let bars = try? await Self.fetch(Set(state.setup.coins), from: to - 86_400, to: to, prices).0
+        await advisor.work(project, moves: Self.moves(bars ?? [:], to: to), news: news?.headlines ?? [], now: now)
+    }
+
+    /// Each coin's change over the day to `to`, in percent.
+    nonisolated static func moves(_ bars: [String: [Int: DeskBar]], to: Int) -> DeskMessage.Moves {
+        bars.compactMapValues { its in
+            guard let open = its[to - 86_400]?.open, open > 0, let close = its[to - DeskTrader.hour]?.close else { return nil }
+            return (close / open - 1) * 100
         }
     }
 

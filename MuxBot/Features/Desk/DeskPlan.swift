@@ -84,7 +84,7 @@ extension DeskWords {
             let limit = String(localized: "At the loss limit it stops new buys. What it holds can keep falling.")
             let pause = botsMayPause
                 ? String(localized: "Its bots may pause new buys on their own. Only you can resume.")
-                : String(localized: "Its bots ask you before they pause new buys.")
+                : String(localized: "Its bots only advise, as runs on this Mac’s darkmux after each check. They can’t trade or pause.")
             return [once, limit, pause].joined(separator: " ")
         case .resume:
             return String(localized: "The desk starts buying again, in simulation, by the setup you approved.")

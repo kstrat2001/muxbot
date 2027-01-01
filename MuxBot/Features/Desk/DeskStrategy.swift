@@ -11,7 +11,7 @@ struct DeskStrategy: Codable, Equatable, Sendable {
         var title: String {
             switch self {
             case .keepBuying: String(localized: "Keep buying")
-            case .pause: String(localized: "Pause and ask me")
+            case .pause: String(localized: "Advise a pause")
             }
         }
     }
@@ -98,14 +98,14 @@ enum DeskBrief {
         let owner = note.isEmpty ? "" : " The owner adds: “\(note)”"
         switch role {
         case .market:
-            return "Say how close the desk is to its limits: \(DeskWords.share(plan.maxHeldMultiple * 100)) of the account in all, \(DeskWords.share(strategy.maxPerCoinPercent)) in one coin."
+            return "Watch the prices, and how close the desk is to its limits: \(DeskWords.share(plan.maxHeldMultiple * 100)) of the account in all, \(DeskWords.share(strategy.maxPerCoinPercent)) in one coin."
         case .research:
             return "Read the news on \(plan.coins.joined(separator: ", ")), and answer Risk Watch’s questions with sources.\(owner)"
         case .risk:
-            let unclear = strategy.unclearNews == .pause ? "pause new buys and ask the owner" : "keep going"
-            return "Ask Research about any coin that moves more than \(DeskWords.share(strategy.askMovePercent)) in a day. If the news is unclear, \(unclear).\(owner) You can’t trade, resume or change a limit."
+            let unclear = strategy.unclearNews == .pause ? "advise pausing new buys" : "carry on"
+            return "Check any coin that moves more than \(DeskWords.share(strategy.askMovePercent)) in a day against the news. If the news is unclear, \(unclear).\(owner) You only advise: you can’t trade, pause, resume or change a limit."
         case .reviewer:
-            return "Judge each week against these limits, not by the gain. The loss limit is \(DeskWords.share(plan.lossLimitPercent)) below the highest value."
+            return "Judge the trades against these limits, not by the gain. The loss limit is \(DeskWords.share(plan.lossLimitPercent)) below the highest value."
         case .lead:
             return "Explain what the desk did in plain words. Changing its setup, starting and resuming need the owner’s Approve."
         }

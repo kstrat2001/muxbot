@@ -132,15 +132,16 @@ struct DarkmuxClient: Sendable {
         var role: String
         var message: String
         var profile: String?
-        /// A darkmux workspace name; darkmux resolves the folder.
-        var workspace: String
+        /// A darkmux workspace name; darkmux resolves the folder. nil for a
+        /// run that needs no project.
+        var workspace: String?
         /// A Tweak: the run it continues.
         var continues: String? = nil
     }
 
-    /// Starts a run in a workspace. `profile` nil lets darkmux pick it the
+    /// Starts a run, in a workspace if it needs one. `profile` nil lets darkmux pick it the
     /// way `darkmux dispatch <role>` would; the reply names the profile used.
-    func submitWork(token: String, role: String, message: String, profile: String?, workspace: String, continues: String? = nil) async throws -> (workId: String, profile: String?) {
+    func submitWork(token: String, role: String, message: String, profile: String?, workspace: String?, continues: String? = nil) async throws -> (workId: String, profile: String?) {
         struct Reply: Decodable { var work_id: String; var profile: String? }
         let data = try await send("POST", "/client/work", body: WorkBody(role: role, message: message, profile: profile, workspace: workspace,
                                                                          continues: continues),

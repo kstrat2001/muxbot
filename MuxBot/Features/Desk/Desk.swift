@@ -15,9 +15,10 @@ enum Desk {
         return lead
     }
 
-    /// A bot may pause new buys at once; only you can resume. False makes
-    /// the bots ask first.
-    static let botsMayPause = true
+    /// Whether a bot may pause new buys on its own. Off: the bots only
+    /// advise, and what they'd have paused is kept to judge later (Kain
+    /// 2027-01-01).
+    static let botsMayPause = false
 
     enum Shown {
         case state(DeskState, isSample: Bool)
@@ -35,7 +36,7 @@ enum Desk {
     /// Mac, or sample figures (said so on screen) when it has none.
     @MainActor static func shown(for bot: Bot, in store: DeskStore = .shared) -> Shown {
         switch store[bot.projectKey] {
-        case let .success(state)?: .state(state, isSample: false)
+        case let .success(state)?: .state(state.said(store.advice(for: bot.projectKey)), isSample: false)
         case let .failure(error)?: .unreadable(error)
         case nil: .state(sample(store.samplePlans[bot.projectKey]), isSample: true)
         }
@@ -97,7 +98,8 @@ struct DeskScreen: View {
         switch Desk.shown(for: bot) {
         case let .state(state, isSample):
             DeskDashboard(state: state, isSample: isSample, bots: BotStore(context: context).team(of: bot),
-                          talkingTo: router.context.botId, problem: isSample ? nil : DeskRunner.shared.problems[bot.projectKey],
+                          talkingTo: router.context.botId, problem: isSample ? nil : DeskRunner.shared.problems[bot.projectKey] ?? DeskRunner.shared.advisor?.problems[bot.projectKey],
+                          working: isSample ? nil : DeskRunner.shared.advisor?.working[bot.projectKey],
                           controls: DeskControl.offered(state, isSample: isSample, canRun: DeskStore.shared.canRun),
                           pastRuns: DeskStore.shared.pastRuns(of: bot.projectKey)) { member in
                 router.showDeskSheet = false

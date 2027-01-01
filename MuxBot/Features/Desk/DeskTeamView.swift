@@ -10,6 +10,8 @@ struct DeskTeamView: View {
     /// Stacked for a narrow screen.
     var isCompact = false
     var isSample = false
+    /// The bot at work on darkmux now.
+    var working: DeskRole?
     var openBot: (Bot) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -68,10 +70,10 @@ struct DeskTeamView: View {
             }
             board
         }
-        .task(id: PlayKey(at: state.lastCheck?.at, replays: replays)) { await play() }
+        .task(id: PlayKey(at: state.lastCheck?.at, said: state.lastCheck?.messages.map(\.said) ?? [], replays: replays)) { await play() }
     }
 
-    private struct PlayKey: Hashable { var at: Date?; var replays: Int }
+    private struct PlayKey: Hashable { var at: Date?; var said: [String]; var replays: Int }
 
     private func play() async {
         playing = nil
@@ -190,16 +192,17 @@ struct DeskTeamView: View {
 
     private func node(_ role: DeskRole) -> some View {
         let member = bot(role)
-        let isLive = current.map { $0.from == .bot(role) || $0.to == .bot(role) } ?? false
+        let isWorking = working == role && playing == nil
+        let isLive = isWorking || current.map { $0.from == .bot(role) || $0.to == .bot(role) } ?? false
         let waits = state.status == .paused && playing == nil && (role == .risk || role == .lead)
         let isOpen = member != nil && member?.id == talkingTo
-        let mood: AvatarMood = waits ? .needsYou : current?.to == .bot(role) ? .thinking : isLive ? .running : .idle
+        let mood: AvatarMood = waits ? .needsYou : isWorking || current?.to == .bot(role) ? .thinking : isLive ? .running : .idle
         return Button { if let member { openBot(member) } } label: {
             HStack(spacing: Spacing.sm) {
                 BotAvatarView(look: member?.look ?? role.look, mood: mood, size: 36, blinkId: member?.id)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(member?.name ?? role.name).font(AppFont.footnote(.semibold)).lineLimit(1)
-                    Text(Self.said(role, state: state, step: playing?.step))
+                    Text(isWorking ? String(localized: "Working on this check…") : Self.said(role, state: state, step: playing?.step))
                         .font(AppFont.caption()).foregroundStyle(Color.secondaryText)
                         .lineLimit(3, reservesSpace: true)
                         .multilineTextAlignment(.leading)

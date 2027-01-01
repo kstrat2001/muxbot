@@ -82,6 +82,11 @@ struct MuxBotApp: App {
                     if github.token != nil { await github.loadUser() }
                     brain.runs.adoptLegacyRuns(store: BotStore(context: container.mainContext))
                     brain.runs.resumeFollowing(store: BotStore(context: container.mainContext))
+                    let advisor = DeskAdvisor(store: .shared) { [brain] in try await brain.runs.advise($0) }
+                    advisor.tell = { project, role, text in
+                        BotStore(context: container.mainContext).deskBotSays(text, role: role, project: project)
+                    }
+                    DeskRunner.shared.advisor = advisor
                     DeskRunner.shared.start()
                     #if os(macOS)
                     appDelegate.runs = brain.runs
