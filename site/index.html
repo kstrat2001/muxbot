@@ -363,7 +363,7 @@ function animal(c,state,shape,led){
     case"running":cls="bob";face=`<g class="scan">`+plate(38)+plate(62)+`<rect x="31" y="${ey-2}" width="14" height="4" rx="2" fill="${LED}"/><rect x="55" y="${ey-2}" width="14" height="4" rx="2" fill="${LED}"/></g>`+smile;break;
     case"needs you":face=`<g class="pulse">${eye(38,0,0,6)+eye(62,0,0,6)}</g>`+(my<200?`<ellipse cx="50" cy="${my+1}" rx="3.5" ry="4" fill="${K}"/>`:"");badge=`<circle cx="84" cy="16" r="10" fill="var(--need)"/><rect x="82.5" y="9.5" width="3" height="9" rx="1.5" fill="#fff"/><circle cx="84" cy="22" r="1.7" fill="#fff"/>`;break;
     case"done":face=plate(38)+plate(62)+`<path d="M32 ${ey+3} q6 -9 12 0 M56 ${ey+3} q6 -9 12 0" fill="none" stroke="${LED}" stroke-width="3.2" stroke-linecap="round"/>`+(my<200?`<path d="M42 ${my-1} q8 9 16 0 Z" fill="${K}"/>`:"")+`<circle cx="28" cy="${ey+11}" r="4" fill="#ff8fa0" opacity=".6"/><circle cx="72" cy="${ey+11}" r="4" fill="#ff8fa0" opacity=".6"/>`;break;
-    default:face=`<g class="blink">${eye(38)+eye(62)}</g>`+smile;
+    default:{const d=3+Math.random()*4;face=`<g class="blink" style="animation-duration:${d.toFixed(2)}s;animation-delay:-${(Math.random()*d).toFixed(2)}s">${eye(38)+eye(62)}</g>`+smile;}
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="${cls}">${head}${extra}${face}</g>${badge}</svg>`;
 }
