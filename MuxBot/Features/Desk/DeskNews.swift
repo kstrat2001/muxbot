@@ -71,7 +71,7 @@ final class DeskNews {
     /// The feeds change a few times a day at most.
     private static let every: TimeInterval = 30 * 60
     private static let afterFailure: TimeInterval = 10 * 60
-    static let recent: TimeInterval = 3 * 86_400
+    nonisolated static let recent: TimeInterval = 3 * 86_400
     private static let offKey = "desk.newsOff"
 
     /// Kept as what's off, so a source is on until you switch it off.
